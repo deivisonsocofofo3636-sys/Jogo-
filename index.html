@@ -1975,7 +1975,7 @@ const PORD=['fogo','gelo','trovao','luz','sombra','natureza'];
 const TEACH={natureza:{vil:0,lv:2,gold:300,n:'Mestra Flora'},luz:{vil:1,lv:5,gold:600,n:'Mestre Alvorada'},trovao:{vil:2,lv:10,gold:1500,n:'Mestre Relâmpago'},gelo:{vil:3,lv:6,gold:800,n:'Mestra Nevasca'},sombra:{vil:6,lv:14,gold:2500,n:'Mestre Eclipse'}};
 const POWBOSS={1:'natureza',2:'luz',3:'gelo',4:'sombra'};
 const EMAX=()=>100+((P.attr&&P.attr.e)||0)*10;
-function pwInit(){if(!P.pw){P.pw={fogo:1};P.pa='fogo'}if(!P.pw.fogo)P.pw.fogo=1;if(!P.pa||!P.pw[P.pa])P.pa='fogo';if(!P.attr){P.attr={f:0,p:0,v:0,e:0};P.pt=3*(P.lv-1)}}
+function pwInit(){if(!P.pw){P.pw={};P.pa=null}if(!P.fr)P.fr={};if(!P.pa||!P.pw[P.pa])P.pa=PORD.find(i=>P.pw[i])||null;if(!P.attr){P.attr={f:0,p:0,v:0,e:0};P.pt=3*(P.lv-1)}}
 const pwLv=id=>(P.pw&&P.pw[id])||0;
 function pwGrant(id,why){pwInit();if(P.pw[id])return;P.pw[id]=1;toast('Novo poder: '+POW[id].n+'!',why||'Abra o menu de Poderes (botão ⚡)');jingle([523,659,784,1047]);save()}
 const PCD={},PJ=[],ZN=[],FXL=[],CMB={step:0,t:-9};
@@ -1995,7 +1995,7 @@ function aoe(x,y,r,d,id,o){let n=0;for(const m of mobs){if(m.hp>0&&Math.hypot(m.
 function tp(x,y){const tx=Math.floor(x/T),ty=Math.floor(y/T);if(walkT(tx,ty)){P.x=x;P.y=y;return true}return false}
 function dashP(dx,dy,dist,hitf){const n=8;let moved=0;for(let i=0;i<n;i++){const ox=P.x,oy=P.y;move(P,dx*dist/n,dy*dist/n,10);if(Math.hypot(P.x-ox,P.y-oy)<1)break;moved+=dist/n;hitf&&hitf()}return moved}
 // ---- lancar ----
-function pwCast(slot){pwInit();if(state!='play'||CUT.on)return;const id=P.pa,pw=POW[id],sk=pw.sk[slot],k=id+slot;if((PCD[k]||0)>0)return;
+function pwCast(slot){pwInit();if(state!='play'||CUT.on)return;if(!P.pa){say('Você não tem nenhuma fruta. Compre na loja ou encontre no mapa.');return}const id=P.pa,pw=POW[id],sk=pw.sk[slot],k=id+slot;if((PCD[k]||0)>0)return;
  const lv=pwLv(id),cdm=1-.08*(lv-1);if(mana<sk[1]){say('Energia insuficiente');return}mana-=sk[1];PCD[k]=sk[2]*cdm;riding=false;fishing=null;atkT=atkD*.85;P.stats&&P.stats.magic++;
  const D=pD(id),tg=aim(),fx=face.x,fy=face.y,px=P.x,py=P.y,c=pw.c;beep(500+slot*120,.25,'sawtooth',.05,-300);
  const proj=(o)=>PJ.push(Object.assign({x:px+fx*18,y:py+fy*18,vx:fx*380,vy:fy*380,t:1.2,id,hit:new Set(),r:18},o));
@@ -2019,7 +2019,7 @@ function pwCast(slot){pwInit();if(state!='play'||CUT.on)return;const id=P.pa,pw=
   else if(slot==1){const cx=tg?tg.x:px+fx*180,cy=tg?tg.y:py+fy*180;aoe(cx,cy,120,D*1.4,id,{frz:2.2+lv*.3,big:1});ZN.push({id,x:cx,y:cy,r:120,t:2.6,tick:0,every:.5,d:D*.3,o:{frz:.6},k:'root'});ring(cx,cy,120,c,.6)}
   else ZN.push({id,x:px,y:py,follow:1,r:150,t:5,tick:0,every:.5,d:D*.6,heal:.03,k:'forest'})}
 }
-function pwCycle(){pwInit();const own=PORD.filter(i=>pwLv(i));const i=own.indexOf(P.pa);P.pa=own[(i+1)%own.length];say('Poder ativo: '+POW[P.pa].n);jingle([660,880]);save()}
+function pwCycle(){pwInit();const own=PORD.filter(i=>pwLv(i));if(own.length<2)return;const i=own.indexOf(P.pa);P.pa=own[(i+1)%own.length];say('Poder ativo: '+POW[P.pa].n);jingle([660,880]);save()}
 // ---- atualizar ----
 function pwTick(dt){pwInit();for(const k in PCD)if(PCD[k]>0)PCD[k]-=dt;
  for(const m of mobs){if(m.hp<=0)continue;if(m.brn>0){m.brn-=dt;m.bt=(m.bt||0)+dt;if(m.bt>=.5){m.bt=0;const d=Math.max(1,Math.round(pD('fogo')*.22));m.hp-=d;floaters.push({x:m.x/T,y:1.5,z:m.y/T,v:d,c:false,t:.9});spk(m.x,1,m.y,'#ff7a1a',2,2)}}
@@ -2064,18 +2064,18 @@ function pwTick(dt){pwInit();for(const k in PCD)if(PCD[k]>0)PCD[k]-=dt;
  if(st==2){for(const m of mobs)if(m.hp>0){const dx=m.x-P.x,dy=m.y-P.y,d=Math.hypot(dx,dy)||1;if(d-m.size<62&&(dx*face.x+dy*face.y)/d>.2){m.hp-=P.atk*.45;m.hit=.15;floaters.push({x:m.x/T,y:1.6,z:m.y/T,v:Math.round(P.atk*.45),c:false,t:.9})}}}
  else if(st==3){const r=95;for(const m of mobs)if(m.hp>0){const dx=m.x-P.x,dy=m.y-P.y,d=Math.hypot(dx,dy)||1;if(d<r+m.size){m.hp-=P.atk*1.3;m.hit=.2;floaters.push({x:m.x/T,y:1.6,z:m.y/T,v:Math.round(P.atk*1.3),c:true,t:.9});if(!m.boss)move(m,dx/d*34,dy/d*34,10)}}ring(P.x,P.y,r,'#fff',.35);shake(4,.2)}}}
 // ---- kill: poderes por chefe / bonus de ilha ----
-{const _k15=kill;kill=function(m){const r=_k15(m);if(m.boss&&!m.lev&&POWBOSS[m.r])pwGrant(POWBOSS[m.r],'Dropado pelo chefe '+((REG[m.r]&&REG[m.r].boss)||''));if(m.lev)pwGrant('trovao','Poder do Leviatã');if(m.lvF>1){gainXp(Math.round(((REG[m.r]&&REG[m.r].xp)||5)*(m.lvF-1)));P.gold+=Math.round(3*(m.lvF-1))}return r}}
+{const _k15=kill;kill=function(m){const r=_k15(m);if(m.boss&&!m.lev&&POWBOSS[m.r])fruitGive(POWBOSS[m.r],1,'Dropada pelo chefe');if(m.lev)fruitGive('sombra',1,'Dropada pelo Leviatã');if(m.lvF>1){gainXp(Math.round(((REG[m.r]&&REG[m.r].xp)||5)*(m.lvF-1)));P.gold+=Math.round(3*(m.lvF-1))}return r}}
 {const _m15=mkMob;mkMob=function(r,b){const m=_m15(r,b);const L=reqLv(islandAt(m.x,m.y));if(L>1){const f=1+(L-1)*.06;m.lvF=f;m.hp*=f;m.max*=f;m.atk*=f}return m}}
 // ---- botoes na tela ----
-const PWB=()=>{const x=30,y0=98;return{sk:[0,1,2].map(i=>({x,y:y0+i*46,r:20})),cyc:{x:76,y:y0+23,r:16},pan:{x:76,y:y0+69,r:16}}};
-{const _d=drawExtraHud;drawExtraHud=function(){_d();if(state=='play'&&!CUT.on&&!BOAT.on){pwInit();const B=PWB(),id=P.pa,pw=POW[id];
+const PWB=()=>{const x=30,y0=128;return{sk:[0,1,2].map(i=>({x,y:y0+i*46,r:20})),cyc:{x:76,y:y0+23,r:16},pan:{x:30,y:84,r:18}}};
+{const _d=drawExtraHud;drawExtraHud=function(){_d();if(state=='play'&&!CUT.on&&!BOAT.on){pwInit();drawPanBtn()}
+ if(state=='play'&&!CUT.on&&!BOAT.on&&P.pa){const B=PWB(),id=P.pa,pw=POW[id];
   B.sk.forEach((b,i)=>{const k=id+i,cdv=PCD[k]||0,tot=pw.sk[i][2]*(1-.08*(pwLv(id)-1)),ok=mana>=pw.sk[i][1];g.save();g.globalAlpha=.9;g.fillStyle='#0b1226cc';g.beginPath();g.arc(b.x,b.y,b.r,0,6.283);g.fill();g.lineWidth=3;g.strokeStyle=cdv>0?'#555':ok?pw.c:'#5a6a8a';g.stroke();
    if(cdv>0){g.fillStyle='#000a';g.beginPath();g.moveTo(b.x,b.y);g.arc(b.x,b.y,b.r-2,-1.57,-1.57+6.283*Math.min(1,cdv/tot));g.fill();txt(cdv.toFixed(1),b.x,b.y,11,'#fff','center')}else{txt(pw.ic,b.x,b.y-3,15,ok?pw.c:'#7a8aaa','center');txt(''+pw.sk[i][1],b.x,b.y+11,8,'#cfe8ff','center')}g.restore()});
-  g.save();[B.cyc,B.pan].forEach((b,i)=>{g.fillStyle='#0b1226cc';g.beginPath();g.arc(b.x,b.y,b.r,0,6.283);g.fill();g.lineWidth=2;g.strokeStyle=i?'#ffd54a':pw.c;g.stroke();txt(i?'⚡':pw.ic,b.x,b.y,i?15:14,i?'#ffd54a':pw.c,'center')});g.restore();
-  if(P.pt>0){txt('+'+P.pt,B.pan.x+12,B.pan.y-14,10,'#7dff9a','center')}
-  txt(pw.n,30,PWB().sk[0].y-28,10,pw.c,'center')}
- if(state=='pwp')drawPW()}}
-cv.addEventListener('pointerdown',e=>{if(state!='play'||CUT.on||BOAT.on)return;const x=e.clientX/S,y=e.clientY/S,B=PWB(),h=b=>Math.hypot(x-b.x,y-b.y)<b.r+8;let r=0;B.sk.forEach((b,i)=>{if(h(b)){pwCast(i);r=1}});if(h(B.cyc)){pwCycle();r=1}if(h(B.pan)){joy.id=null;joy.dx=joy.dy=0;held.atk=null;state='pwp';r=1}if(r){e.preventDefault();e.stopImmediatePropagation()}},true);
+  g.save();[B.cyc].forEach(b=>{g.fillStyle='#0b1226cc';g.beginPath();g.arc(b.x,b.y,b.r,0,6.283);g.fill();g.lineWidth=2;g.strokeStyle=pw.c;g.stroke();txt(pw.ic,b.x,b.y,14,pw.c,'center')});g.restore();
+  txt(pw.n,30,PWB().sk[0].y-27,9,pw.c,'center')}
+ if(state=='pwp')drawPW();if(state=='fshop')drawFShop()}}
+cv.addEventListener('pointerdown',e=>{if(state!='play'||CUT.on||BOAT.on)return;const x=e.clientX/S,y=e.clientY/S,B=PWB(),h=b=>Math.hypot(x-b.x,y-b.y)<b.r+8;let r=0;if(P.pa){B.sk.forEach((b,i)=>{if(h(b)){pwCast(i);r=1}});if(h(B.cyc)){pwCycle();r=1}}if(h(B.pan)){joy.id=null;joy.dx=joy.dy=0;held.atk=null;state='pwp';r=1}if(r){e.preventDefault();e.stopImmediatePropagation()}},true);
 addEventListener('keydown',e=>{if(state!='play'||CUT.on)return;const k=e.key.toLowerCase();if(k=='z'){pwCast(0)}else if(k=='x'){pwCast(1)}else if(k=='v'){pwCast(2)}else if(k=='b'){pwCycle()}else if(k=='p'||k=='tab'){e.preventDefault();state='pwp'}});
 // ---- painel de poderes e atributos ----
 function drawPW(){pwInit();shade();g.fillStyle='#0b1226f2';g.fillRect(4,4,W-8,H-8);txt('PODERES E ATRIBUTOS',W/2,20,15,'#ffd54a','center');
@@ -2097,8 +2097,65 @@ const lvMsg=n=>{say('A '+n+' exige nível '+reqLv(n)+'. Você está no '+P.lv+'.
 {const _dl=dockLand;dockLand=function(d){if(!lvOk(d.n)){lvMsg(d.n);return}_dl(d)}}
 {const _tl=tryLand;tryLand=function(){const n=islandAt(P.x,P.y);if(BOAT.on&&!lvOk(n)){if(!(BOAT.lcd>0)){BOAT.lcd=.6;lvMsg(n)}return}_tl()}}
 {const _h=hud;hud=function(){_h();if(island9T>0&&curIsl&&state=='play'&&reqLv(curIsl)>0)txt('Nível recomendado: '+reqLv(curIsl),W/2,H*.2+36,10,P.lv>=reqLv(curIsl)?'#9dffa8':'#ff9d9d','center')}}
-// ---- mestres de poderes ----
-for(const id in TEACH){const t=TEACH[id],v=VIL[t.vil];if(!v)continue;addI({x:(v.x+3)*T,y:(v.y+2)*T,n:t.n+' — '+POW[id].n,act:()=>{pwInit();if(pwLv(id)){talk([t.n+': "Você já domina o poder do '+POW[id].n+'. Evolua-o no menu ⚡."'])}else if(P.lv<t.lv){talk([t.n+': "Volte quando tiver nível '+t.lv+'. Treine nas ilhas ao redor."'])}else if(P.gold<t.gold){talk([t.n+': "Meu ensinamento custa '+t.gold+' de ouro."'])}else{talk([t.n+': "Você tem potencial. Vou lhe ensinar o '+POW[id].n+'."'],()=>{P.gold-=t.gold;pwGrant(id,'Ensinado por '+t.n)})}}})}
+
+// ===== V8.3: FRUTAS (spawn no mapa a cada 40 min), LOJA, INVENTARIO =====
+const FR={natureza:{r:'Comum',rc:'#b8b8b8',p:300,w:30,nm:'Fruta da Natureza',g:['#3d8a2a','#9be26a']},gelo:{r:'Incomum',rc:'#4fc3ff',p:700,w:22,nm:'Fruta do Gelo',g:['#3aa6d8','#e8fbff']},luz:{r:'Incomum',rc:'#4fc3ff',p:900,w:22,nm:'Fruta da Luz',g:['#e8c43a','#ffffff']},fogo:{r:'Rara',rc:'#b04aff',p:1500,w:14,nm:'Fruta do Fogo',g:['#e0501a','#ffd23f']},trovao:{r:'Lendária',rc:'#ffb020',p:2500,w:8,nm:'Fruta do Trovão',g:['#c9a000','#fff7a0']},sombra:{r:'Mítica',rc:'#ff4a6a',p:4000,w:4,nm:'Fruta da Sombra',g:['#3a1060','#b04aff']}};
+const FSLOT=40*60*1000,fslot=()=>Math.floor(Date.now()/FSLOT);
+function fruitGive(id,n,why){pwInit();P.fr[id]=(P.fr[id]||0)+(n||1);toast(FR[id].nm+' obtida!',why||'Veja no inventário (botão Frutas)');jingle([523,659,784,1047]);save()}
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function stockNow(){const R=rng(fslot()*7919+13),pool=PORD.slice(),out=[];while(out.length<3&&pool.length){const tot=pool.reduce((a,i)=>a+FR[i].w,0);let q=R()*tot,k=0;for(;k<pool.length-1;k++){q-=FR[pool[k]].w;if(q<0)break}out.push(pool.splice(k,1)[0])}return out}
+const fmtT=ms=>{ms=Math.max(0,ms)/1000|0;const h=ms/3600|0,m=(ms%3600)/60|0,s=ms%60;return h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')};
+const cardN=['N','L','O','S'];const dirN=(dx,dy)=>{const a=Math.atan2(dy,dx)*180/Math.PI;return['leste','sudeste','sul','sudoeste','oeste','noroeste','norte','nordeste'][Math.round(((a+360)%360)/45)%8]};
+function spawnFruit(){pwInit();const R=Math.random,tot=PORD.reduce((a,i)=>a+FR[i].w,0);let q=R()*tot,id=PORD[0];for(const i of PORD){q-=FR[i].w;if(q<0){id=i;break}}
+ const cx=[[8,CUTX[0]-8],[CUTX[0]+8,CUTX[1]-8],[CUTX[1]+8,N-8]],ci=Math.floor(R()*3),cj=Math.floor(R()*3);let x=cx[ci][0]+R()*(cx[ci][1]-cx[ci][0]),y=cx[cj][0]+R()*(cx[cj][1]-cx[cj][0]);const s=snapLand(Math.round(x),Math.round(y));const sx=(s&&s.x!=null?s.x:s&&s[0]!=null?s[0]:Math.round(x)),sy=(s&&s.y!=null?s.y:s&&s[1]!=null?s[1]:Math.round(y));
+ P.wf={id,x:(sx+.5)*T,y:(sy+.5)*T};toast('Uma fruta apareceu!',FR[id].r+' · na '+islandAt(P.wf.x,P.wf.y));jingle([392,523,659]);save()}
+{const _u=update;update=function(dt){_u(dt);if(state!='play')return;pwInit();const sl=fslot();if(P.fs==null)P.fs=sl;if(P.fs!=sl){P.fs=sl;spawnFruit()}
+ const w=P.wf;if(w&&!BOAT.on&&Math.hypot(w.x-P.x,w.y-P.y)<T*1.3){P.wf=null;ring(P.x,P.y,120,FR[w.id].g[1],.7);for(let i=0;i<26;i++)sparks.push({x:P.x/T,y:.6,z:P.y/T,vx:Math.cos(i)*3,vy:3+Math.random()*3,vz:Math.sin(i)*3,t:.9,c:FR[w.id].g[i%2]});fruitGive(w.id,1,'Encontrada no mapa!')}}}
+// ---- desenho da fruta no mapa + vendedor ----
+const SHOPX=(()=>{let b=null;for(let r=0;r<8&&!b;r++)for(let j=-r;j<=r&&!b;j++)for(let i=-r;i<=r;i++)if(walkT(V.x+5+i,V.y+3+j)){b={x:V.x+5+i,y:V.y+3+j};break}return b||{x:V.x+5,y:V.y+3}})();
+addI({x:(SHOPX.x+.5)*T,y:(SHOPX.y+.5)*T,n:'Vendedor de Frutas',act:()=>{joy.id=null;joy.dx=joy.dy=0;state='fshop'}});
+function fruitModel(x,y,z,id,t,s){const c=FR[id].g;prim(ballB,x,y,z,.34*s,.38*s,.34*s,c[0]);prim(ballB,x-.07*s,y+.07*s,z-.07*s,.14*s,.14*s,.14*s,c[1]);prim(coneB,x,y+.36*s,z,.1*s,.2*s,.1*s,'#3a8a2a',t*2,.4)}
+{const _w=world;world=function(){_w();if(!gl||state=='title')return;const t=performance.now()/1000;gl.uniform1f(U.glow,.8);const w=P.wf;if(w){const x=w.x/T,z=w.y/T;prim(cylB,x,4,z,.16,8,.16,FR[w.id].g[1]);fruitModel(x,.9+Math.sin(t*2)*.12,z,w.id,t,1.1);prim(ballB,x,.05,z,.9+Math.sin(t*3)*.1,.03,.9,FR[w.id].g[0])}gl.uniform1f(U.glow,0);
+ const dx=SHOPX.x+.5-P.x/T,dz=SHOPX.y+.5-P.y/T;if(P.dim==0&&Math.hypot(dx,dz)<30){shadow(SHOPX.x+.5,SHOPX.y+.5,.3);hero(SHOPX.x+.5,SHOPX.y+.5,Math.atan2(-dx,-dz),{look:{g:'m',skin:2,hs:1,hair:3,col:0},shirt:'#7a1fa2',hat:'#e0a526',walk:0,amp:0});fruitModel(SHOPX.x+.5,2.3,SHOPX.y+.5,'fogo',t,.9);fruitModel(SHOPX.x+1,.3,SHOPX.y+.5,'gelo',t,.8)}}}
+// ---- HUD: aviso da fruta + botao Frutas ----
+function drawPanBtn(){const b=PWB().pan;g.save();g.fillStyle='#e0a526';rr(b.x-24,b.y-14,48,28,8);g.fill();g.lineWidth=2;g.strokeStyle='#3a2a05';g.stroke();g.font='bold 12px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#1a1200';g.fillText('Frutas',b.x,b.y+1);if(P.pt>0){g.fillStyle='#e5484d';g.beginPath();g.arc(b.x+22,b.y-12,8,0,6.28);g.fill();txt(''+P.pt,b.x+22,b.y-12,9,'#fff','center')}g.restore()}
+{const _h=hud;hud=function(){_h();if(state!='play'||CUT.on)return;const w=P.wf;if(w&&!BOAT.on){const dx=w.x-P.x,dy=w.y-P.y,d=Math.hypot(dx,dy)/T|0;g.save();g.fillStyle='#000a';rr(W/2-120,H*.06,240,24,10);g.fill();g.strokeStyle=FR[w.id].rc;g.lineWidth=2;g.stroke();txt('Fruta '+FR[w.id].r+' · '+d+' m ao '+dirN(dx,dy),W/2,H*.06+12,11,FR[w.id].rc,'center');g.restore()}}}
+{const _p=cv;}
+// o botao Frutas precisa ser clicavel mesmo sem fruta
+cv.addEventListener('pointerdown',e=>{if(state!='play'||CUT.on||BOAT.on)return;const x=e.clientX/S,y=e.clientY/S,b=PWB().pan;if(x>b.x-26&&x<b.x+26&&y>b.y-16&&y<b.y+16){joy.id=null;joy.dx=joy.dy=0;held.atk=null;INV9.tab=0;INV9.sel=null;state='pwp';e.preventDefault();e.stopImmediatePropagation()}},true);
+// ---- janela estilo Blox: Itens ----
+const INV9={tab:0,sel:null};
+const yb=(x,y,w,h,label,f,on,c)=>{g.fillStyle=c||(on?'#ffd23f':'#caa21c');g.fillRect(x,y,w,h);g.strokeStyle='#000';g.lineWidth=2;g.strokeRect(x,y,w,h);g.save();g.font='bold 11px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=c==='#666'||c==='#777'?'#ddd':'#1a1200';g.fillText(label,x+w/2,y+h/2+1);g.restore();if(f)ui.push({x,y,w,h,f})};
+function winBox(x,y,w,h,title){g.fillStyle='#0a0a0a';g.fillRect(x,y,w,h);g.strokeStyle='#e8c43a';g.lineWidth=3;g.strokeRect(x,y,w,h);g.fillStyle='#141414';g.fillRect(x,y,w,22);txt(title,x+w/2,y+11,12,'#fff','center')}
+function fruitCard(id,x,y,w,h,n,on){const c=FR[id].g,gr=g.createLinearGradient(x,y,x,y+h);gr.addColorStop(0,c[0]);gr.addColorStop(1,'#220a30');g.fillStyle=gr;rr(x,y,w,h,8);g.fill();g.lineWidth=on?3:2;g.strokeStyle=on?'#fff':FR[id].rc;g.stroke();
+ g.fillStyle=c[1];g.beginPath();g.arc(x+w/2,y+h*.38,h*.22,0,6.28);g.fill();g.fillStyle=c[0];g.beginPath();g.arc(x+w/2-3,y+h*.38+3,h*.16,0,6.28);g.fill();g.fillStyle='#3a8a2a';g.fillRect(x+w/2-2,y+h*.38-h*.3,4,8);
+ txt(POW[id].n,x+w/2,y+h-16,10,'#fff','center');txt(FR[id].r,x+w/2,y+h-6,7,FR[id].rc,'center');if(n!=null){g.fillStyle='#000c';g.fillRect(x+3,y+3,22,13);txt('x'+n,x+14,y+9.5,9,'#fff','center')}}
+function fruitInfo(id,x,y,w){const pw=POW[id],L=pwLv(id);txt(FR[id].nm,x,y,13,'#fff','left');txt(FR[id].r+(L?'  ·  Domínio '+L+'/5':''),x,y+16,10,FR[id].rc,'left');
+ pw.sk.forEach((s,j)=>{txt((j+1)+'. '+s[0],x,y+36+j*24,10,pw.c,'left');txt(s[1]+' EN · recarga '+s[2]+'s',x+6,y+48+j*24,8,'#9fb3d8','left')})}
+function drawPW(){pwInit();shade();const x0=8,y0=6,w=W-16,h=H-12;winBox(x0,y0,w,h,'ITENS');
+ yb(W-76,y0+3,64,16,'Fechar',()=>{state='play'},0,'#e8c43a');
+ ['Frutas','Poderes','Atributos'].forEach((n,i)=>yb(x0+8+i*84,y0+28,80,20,n,()=>{INV9.tab=i;INV9.sel=null},INV9.tab==i));
+ txt('Nv '+P.lv+'  ·  $'+P.gold+'  ·  Pontos: '+P.pt,W-16,y0+38,10,'#7dff9a','right');
+ const gy=y0+56;
+ if(INV9.tab==0){const own=PORD.filter(i=>(P.fr[i]||0)>0);if(INV9.sel&&!(P.fr[INV9.sel]>0))INV9.sel=null;if(!own.length){wrap('Nenhuma fruta no inventário. Uma fruta aparece no mapa a cada 40 minutos, e o Vendedor de Frutas (Vila Aurora) vende frutas. Chefes também podem derrubar frutas.',W/2,gy+60,W-80,12);}
+  const cw=92,ch=104;own.forEach((id,i)=>{const x=x0+10+(i%3)*(cw+8),y=gy+4+Math.floor(i/3)*(ch+8);fruitCard(id,x,y,cw,ch,P.fr[id],INV9.sel==id);ui.push({x,y,w:cw,h:ch,f:()=>INV9.sel=id})});
+  const dx=x0+330;g.fillStyle='#141414';g.fillRect(dx,gy,w-340,h-80);g.strokeStyle='#444';g.lineWidth=1;g.strokeRect(dx,gy,w-340,h-80);
+  if(INV9.sel){const id=INV9.sel,L=pwLv(id);fruitInfo(id,dx+10,gy+16,w-360);const by=gy+h-80-34;
+   yb(dx+10,by,110,24,L?(L>=5?'Domínio máximo':'Comer (evoluir)'):'Comer (aprender)',()=>{if(L>=5){say('Esta fruta já está no domínio máximo');return}P.fr[id]--;if(!L){P.pw[id]=1;P.pa=id;toast(POW[id].n+' aprendido!','Use os botões de habilidade na tela')}else{P.pw[id]++;toast(POW[id].n+' evoluiu!','Domínio '+P.pw[id]+'/5')}jingle([523,784,1047]);save()},0,L>=5?'#777':'#58c84a');
+   yb(dx+128,by,110,24,'Vender $'+(FR[id].p>>1),()=>{P.fr[id]--;P.gold+=FR[id].p>>1;say('Vendeu por $'+(FR[id].p>>1));save()},0,'#e0a526')}
+  else txt('Selecione uma fruta',dx+(w-340)/2,gy+60,11,'#8a8a8a','center')}
+ else if(INV9.tab==1){const own=PORD.filter(i=>pwLv(i));if(!own.length)wrap('Você ainda não aprendeu nenhum poder. Coma uma fruta na aba Frutas.',W/2,gy+60,W-80,12);
+  own.forEach((id,i)=>{const pw=POW[id],L=pwLv(id),cw=(w-24)/3-6,x=x0+10+(i%3)*(cw+6),y=gy+4+Math.floor(i/3)*100;g.fillStyle=P.pa==id?'#1d2c52':'#141414';rr(x,y,cw,94,8);g.fill();g.lineWidth=2;g.strokeStyle=P.pa==id?'#fff':pw.c;g.stroke();txt(pw.ic+' '+pw.n+'  Nv '+L,x+cw/2,y+12,11,pw.c,'center');pw.sk.forEach((s,j)=>txt((j+1)+'. '+s[0],x+6,y+28+j*12,8.5,'#e6efff','left'));
+   const cost=L*400,can=L<5&&P.gold>=cost;yb(x+4,y+68,cw/2-6,20,L>=5?'MÁX':'Evoluir $'+cost,()=>{if(can){P.gold-=cost;P.pw[id]++;toast(pw.n+' evoluiu!','Nível '+P.pw[id]);jingle([523,784,1047]);save()}else say(L>=5?'Já no máximo':'Ouro insuficiente')},0,can?'#58c84a':'#666');yb(x+cw/2+2,y+68,cw/2-6,20,P.pa==id?'Ativo':'Equipar',()=>{P.pa=id;save()},P.pa==id)})}
+ else{const AT=[['f','Força','+2 de dano de golpe por ponto'],['p','Poder','+5% dano de poderes por ponto'],['v','Vida','+10 de vida máxima por ponto'],['e','Energia','+10 de energia máxima por ponto']];
+  AT.forEach((a,i)=>{const y=gy+4+i*42;g.fillStyle='#141414';g.fillRect(x0+10,y,w-20,36);g.strokeStyle='#444';g.strokeRect(x0+10,y,w-20,36);txt(a[1]+': '+P.attr[a[0]],x0+22,y+12,12,'#fff','left');txt(a[2],x0+22,y+27,9,'#9fb3d8','left');yb(w-60,y+6,40,24,P.pt>0?'+1':'—',P.pt>0?()=>{P.pt--;P.attr[a[0]]++;if(a[0]=='f')P.atk+=2;if(a[0]=='v'){P.max+=10;P.hp+=10}save()}:null,0,P.pt>0?'#58c84a':'#666')})}}
+// ---- loja de frutas ----
+function drawFShop(){shade();const x0=40,y0=10,w=W-80,h=H-20;winBox(x0,y0,w,h,'Novas frutas em '+fmtT((fslot()+1)*FSLOT-Date.now()));
+ yb(x0+w-70,y0+3,62,16,'Sair',()=>{state='play'},0,'#e8c43a');txt('Seu ouro: $'+P.gold,x0+10,y0+38,11,'#7dff9a','left');
+ stockNow().forEach((id,i)=>{const y=y0+52+i*80,own=P.fr[id]||0;g.fillStyle='#1a1a1a';g.fillRect(x0+8,y,w-16,74);g.strokeStyle=FR[id].rc;g.lineWidth=2;g.strokeRect(x0+8,y,w-16,74);fruitCard(id,x0+12,y+4,52,66,own||null,false);
+  txt(FR[id].nm,x0+74,y+14,12,'#fff','left');txt(FR[id].r,x0+74,y+30,10,FR[id].rc,'left');txt('Habilidades: '+POW[id].sk.map(s=>s[0]).join(' · '),x0+74,y+48,8.5,'#cfd8ee','left');txt(POW[id].d[0],x0+74,y+62,8,'#8fa3c8','left');
+  txt('$'+FR[id].p,x0+w-110,y+22,14,'#4cff6a','right');yb(x0+w-98,y+34,80,28,P.gold>=FR[id].p?'Comprar':'Sem ouro',()=>{if(P.gold<FR[id].p){say('Ouro insuficiente');return}P.gold-=FR[id].p;P.fr[id]=(P.fr[id]||0)+1;toast(FR[id].nm+' comprada!','Abra Frutas para comer');jingle([659,784,988]);save()},0,P.gold>=FR[id].p?'#58c84a':'#666')});
+ txt('As frutas aparecem a cada 40 min no mapa também.',W/2,y0+h-8,9,'#9a9a9a','center')}
 
 
 if(gl){glc.addEventListener('webglcontextlost',e=>e.preventDefault());glc.addEventListener('webglcontextrestored',glInit);glInit()}
