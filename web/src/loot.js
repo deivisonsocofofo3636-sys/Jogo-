@@ -1,0 +1,126 @@
+// Loot no chão: geração por região, renderização instanciada, coleta e queda de itens.
+import * as THREE from 'three';
+import { WEAPONS, AMMO, ARMOR, CONSUMABLES, RARITY } from './config.js';
+import { Audio } from './audio.js';
+
+const CAP = 1300, CELL = 16;
+const WLIST = { 0: ['viper', 'zumbido'], 1: ['aurora', 'trovao'], 2: ['falcao'] };
+
+export function itemName(it) {
+  if (it.kind === 'weapon') return WEAPONS[it.id].name;
+  if (it.kind === 'ammo') return AMMO[it.type].name + ' x' + it.n;
+  if (it.kind === 'vest') return ARMOR.vest[it.lvl].name;
+  if (it.kind === 'helmet') return ARMOR.helmet[it.lvl].name;
+  return CONSUMABLES[it.id].name + (it.n > 1 ? ' x' + it.n : '');
+}
+export function itemColor(it) {
+  if (it.kind === 'weapon') return RARITY[WEAPONS[it.id].rarity].color;
+  if (it.kind === 'ammo') return AMMO[it.type].color;
+  if (it.kind === 'vest' || it.kind === 'helmet') return ['', '#7fb2e0', '#4f86d8', '#a45bf2'][it.lvl];
+  return CONSUMABLES[it.id].color;
+}
+
+export function rollItem(r, tier) {
+  const x = r();
+  if (x < 0.3) {
+    const y = r() * (1 + tier), rar = y > 1.55 + (1 - tier) * 0.4 ? 2 : y > 0.85 ? 1 : 0, list = WLIST[rar];
+    return { kind: 'weapon', id: list[Math.floor(r() * list.length)] };
+  }
+  if (x < 0.56) { const t = r(), type = t < 0.34 ? 'light' : t < 0.64 ? 'medium' : t < 0.86 ? 'shell' : 'heavy'; return { kind: 'ammo', type, n: AMMO[type].pack }; }
+  if (x < 0.66) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'vest', lvl: l }; }
+  if (x < 0.75) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'helmet', lvl: l }; }
+  const t = r();
+  if (t < 0.55) return { kind: 'cons', id: 'bandage', n: 3 };
+  if (t < 0.72) return { kind: 'cons', id: 'medkit', n: 1 };
+  return { kind: 'cons', id: 'energy', n: 1 };
+}
+
+export class LootManager {
+  constructor(scene, world) {
+    this.world = world; this.items = []; this.free = []; this.grid = new Map(); this.t = 0; this.near = [];
+    const bg = new THREE.BoxGeometry(1, 1, 1);
+    this.boxes = new THREE.InstancedMesh(bg, new THREE.MeshLambertMaterial({ color: 0xffffff }), CAP);
+    const beam = new THREE.CylinderGeometry(0.07, 0.07, 6, 5, 1, true); beam.translate(0, 3, 0);
+    this.beams = new THREE.InstancedMesh(beam, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }), CAP);
+    for (const m of [this.boxes, this.beams]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+    this.boxes.count = this.beams.count = 0; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(); this.col = new THREE.Color();
+    this.scene = scene;
+  }
+
+  clear() { this.items.length = 0; this.free.length = 0; this.grid.clear(); this.boxes.count = this.beams.count = 0; }
+
+  key(x, z) { return Math.floor(x / CELL) + ',' + Math.floor(z / CELL); }
+
+  spawn(def, x, z, y) {
+    let idx;
+    if (this.free.length) idx = this.free.pop(); else { if (this.items.length >= CAP) return null; idx = this.items.length; this.items.push(null); this.boxes.count = this.beams.count = this.items.length; }
+    const it = { ...def, x, z, y: y == null ? this.world.height(x, z) : y, idx, active: true, rot: Math.random() * 6.28 };
+    it.color = itemColor(it); it.name = itemName(it); this.items[idx] = it;
+    const k = this.key(x, z); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(it);
+    this.col.set(it.color); this.boxes.setColorAt(idx, this.col); this.beams.setColorAt(idx, this.col);
+    this.write(it, 0); if (this.boxes.instanceColor) this.boxes.instanceColor.needsUpdate = this.beams.instanceColor.needsUpdate = true;
+    return it;
+  }
+
+  write(it, bob) {
+    const sz = it.kind === 'weapon' ? [0.8, 0.14, 0.26] : it.kind === 'ammo' ? [0.34, 0.26, 0.34] : it.kind === 'cons' ? [0.32, 0.28, 0.32] : [0.46, 0.42, 0.3];
+    this.e.set(0, it.rot, 0); this.q.setFromEuler(this.e); this.p.set(it.x, it.y + 0.35 + bob, it.z); this.s.set(...sz);
+    this.m.compose(this.p, this.q, this.s); this.boxes.setMatrixAt(it.idx, this.m);
+    this.p.set(it.x, it.y, it.z); this.s.set(1, 1, 1); this.m.compose(this.p, this.q, this.s); this.beams.setMatrixAt(it.idx, this.m);
+    this.boxes.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true;
+  }
+
+  remove(it) {
+    if (!it.active) return; it.active = false;
+    const arr = this.grid.get(this.key(it.x, it.z)); if (arr) { const i = arr.indexOf(it); if (i >= 0) arr.splice(i, 1); }
+    this.m.makeScale(0, 0, 0); this.boxes.setMatrixAt(it.idx, this.m); this.beams.setMatrixAt(it.idx, this.m);
+    this.boxes.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true;
+    this.items[it.idx] = { active: false }; this.free.push(it.idx);
+  }
+
+  nearby(x, z, r, out = []) {
+    out.length = 0; const c = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) { const a = this.grid.get(cx + i + ',' + (cz + j)); if (!a) continue; for (const it of a) { const d = Math.hypot(it.x - x, it.z - z); if (d <= r) { it.d = d; out.push(it); } } }
+    return out;
+  }
+
+  // gera o loot inicial
+  populate(r) {
+    this.clear();
+    for (const p of this.world.lootPoints) {
+      const n = p.bld ? (r() < 0.55 ? 2 : 1) : r() < 0.7 ? 1 : 0;
+      for (let k = 0; k < n; k++) { const it = this.spawn(rollItem(r, Math.min(1, p.tier)), p.x + (r() - 0.5) * 1.8, p.z + (r() - 0.5) * 1.8); if (it) it.bld = p.bld; }
+    }
+  }
+
+  // animação só dos itens perto do jogador
+  update(dt, px, pz) {
+    this.t += dt; this.nearby(px, pz, 28, this.near);
+    for (const it of this.near) { it.rot += dt * 0.8; this.write(it, Math.sin(this.t * 2 + it.idx) * 0.06); }
+  }
+}
+
+// regras de coleta (compartilhadas por jogador e bots). Retorna true se consumiu o item.
+export function tryPickup(a, it, loot, auto) {
+  let ok = false;
+  if (it.kind === 'weapon') {
+    const slot = a.giveWeapon(it.id);
+    if (slot >= 0) ok = true;
+    else if (!auto) { // troca a arma atual
+      const old = a.swapWeapon(a.cur, it.id); loot.remove(it); if (old) loot.spawn({ kind: 'weapon', id: old.id }, a.pos.x + 0.8, a.pos.z + 0.8, a.pos.y); return true;
+    }
+  } else if (it.kind === 'ammo') ok = a.addAmmo(it.type, it.n) > 0;
+  else if (it.kind === 'vest') { if (it.lvl > a.vest) { a.setVest(it.lvl); ok = true; } }
+  else if (it.kind === 'helmet') { if (it.lvl > a.helmet) { a.setHelmet(it.lvl); ok = true; } }
+  else if (it.kind === 'cons') ok = a.addItem(it.id, it.n) > 0;
+  if (ok) { loot.remove(it); if (a.isPlayer) Audio.play('pickup'); }
+  return ok;
+}
+
+export function useful(a, it) {
+  if (it.kind === 'weapon') return true;
+  if (it.kind === 'ammo') return a.ammo[it.type] < AMMO[it.type].max;
+  if (it.kind === 'vest') return it.lvl > a.vest;
+  if (it.kind === 'helmet') return it.lvl > a.helmet;
+  return a.items[it.id] < CONSUMABLES[it.id].max;
+}

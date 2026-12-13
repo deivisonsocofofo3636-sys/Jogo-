@@ -1,0 +1,42 @@
+# Última Zona — Battle Royale 3D (Etapa 1)
+
+Jogo Battle Royale 3D feito em Three.js, empacotado em **um único arquivo HTML** que roda offline no Chrome do Android (e no desktop).
+
+## Como jogar no Android
+1. Copie `dist/ultima-zona.html` para o celular (ou abra o link publicado).
+2. Abra no Chrome, toque em **Jogar** (a tela cheia e a rotação para paisagem são pedidas automaticamente).
+3. Opcional: menu do Chrome → *Adicionar à tela inicial*.
+
+Desktop: `WASD` mover · mouse olhar/atirar · `Shift` correr · `Espaço` pular · `C` agachar · `R` recarregar · `E`/`F` interagir · `1`/`2` armas · `Q` curativo · `M` mapa · `Tab` mochila · `Esc` pausa.
+
+## O que a Etapa 1 entrega
+- Menu com cenário 3D de cidade abandonada, personagem, **Jogar / Personalizar / Loja / Configurações**.
+- Personalizar (personagem, roupa, paraquedas, nome) e Loja (compras com moedas, recompensa diária). Progresso salvo no aparelho.
+- Configurações reais: qualidade (Auto/Baixo/Médio/Alto), sensibilidade, volume, música, auxílio de mira, inverter Y, FPS.
+- Carregamento com progresso real → partida: **avião** (marque o pouso no mapa), **salto, queda livre, paraquedas**, pouso.
+- Ilha de ~2 km com 9 localidades, florestas, montanhas, lagos, estradas; **10 bots** com IA (saque, combate, cura, fuga da zona).
+- 5 armas fictícias, munição, coletes/capacetes, curativos; mochila; **zona segura** em 6 fases; jipe e buggy dirigíveis.
+- HUD completo (minimapa, mapa grande, mochila, killfeed, indicador de dano), pausa, vitória/derrota e moedas.
+- Otimização: escala de resolução dinâmica, qualidade automática, instâncias/chunks, sombras só em Médio/Alto.
+
+## Desenvolvimento
+```bash
+npm install
+node build.mjs          # gera dist/ultima-zona.html (e a variante .artifact.html)
+node build.mjs --dev    # sem minificar
+```
+
+## Organização do código (`src/`)
+| Módulo | Função |
+|---|---|
+| `main.js` | renderizador, carregamento, loop, qualidade, ciclo da partida |
+| `ui.js`, `templates.js`, `styles.css`, `hud.js` | telas, HUD e navegação |
+| `menuscene.js` | cenário 3D do menu |
+| `match.js`, `player.js`, `movement.js` | regras da partida, controle e física do jogador |
+| `bots.js`, `actor.js`, `combat.js`, `loot.js`, `zone.js`, `vehicle.js` | IA, entidades, tiros, itens, zona, veículos |
+| `world.js`, `terrain.js`, `settlements.js`, `vegetation.js`, `colliders.js`, `lbuilder.js` | mapa, terreno, construções, colisão |
+| `character.js`, `weapons3d.js`, `vehicles3d.js`, `sky.js`, `fx.js`, `textures.js`, `geo.js` | modelos, céu/iluminação, efeitos |
+| `audio.js`, `input.js`, `storage.js`, `config.js`, `util.js` | som sintetizado, controles, save, constantes |
+
+## Próximas etapas sugeridas
+Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ranking online, APK com Capacitor.

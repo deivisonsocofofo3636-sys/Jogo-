@@ -1,0 +1,211 @@
+// Última Zona — ponto de entrada: renderizador, carregamento, loop principal e ciclo de vida da partida.
+import * as THREE from 'three';
+import { TEMPLATE } from './templates.js';
+import { QUALITY } from './config.js';
+import { SAVE } from './storage.js';
+import { Input } from './input.js';
+import { Audio } from './audio.js';
+import { World } from './world.js';
+import { Sky } from './sky.js';
+import { FX } from './fx.js';
+import { LootManager } from './loot.js';
+import { Zone } from './zone.js';
+import { Hud } from './hud.js';
+import { Match } from './match.js';
+import { MenuScene } from './menuscene.js';
+import { UI } from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const TEST = /[?&]test=1/.test(location.search);
+
+const app = {
+  mode: 'boot', match: null, world: null, dyn: 1, audioReady: false, Q: QUALITY.medium, autoQ: 'medium', starting: false, fpsAcc: 0, fpsN: 0, grace: 0, fog: { near: 60, far: 900 },
+
+  // ---------- inicialização ----------
+  async boot() {
+    $('ui').innerHTML = TEMPLATE;
+    const bar = (p, t) => { $('bootbar').style.width = p * 100 + '%'; $('boottxt').textContent = t; };
+    bar(0.1, 'Iniciando gráficos...'); await frame();
+    Input.init($('ui')); Input.els.joyBase = $('joyBase'); Input.els.joyKnob = $('joyKnob');
+    const canvas = $('gl');
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !Input.touch, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: TEST });
+    } catch (e) { return this.fatal('Seu navegador não conseguiu iniciar o WebGL. Atualize o Chrome ou ative a aceleração de hardware.'); }
+    const r = this.renderer; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.setClearColor(0x0b0d10);
+    this.autoQ = this.detectQuality(); this.Q = QUALITY[this.qualityKey()];
+    bar(0.35, 'Montando o cenário do menu...'); await frame();
+    this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute });
+    this.hud = new Hud();
+    this.ui = new UI(this);
+    this.bindGlobal();
+    this.resize();
+    bar(0.7, 'Compilando shaders...'); await frame();
+    try { r.compile(this.menu.scene, this.menu.camera); } catch (e) { /* ok */ }
+    bar(1, 'Pronto'); await sleep(250);
+    this.last = performance.now(); requestAnimationFrame((t) => this.loop(t));
+    await this.ui.go('menu', { quick: false, noStack: true });
+  },
+
+  fatal(msg) { $('boottxt').textContent = msg; $('boottxt').style.color = '#ff8a7a'; },
+
+  detectQuality() {
+    let sw = false; try { const gl = this.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); if (ext) sw = /swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)); } catch (e) { /* ok */ }
+    if (sw) return 'low';
+    const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+    if (!Input.touch) return 'high';
+    if (mem >= 6 && cores >= 8) return 'medium';
+    return mem >= 3 && cores >= 6 ? 'medium' : 'low';
+  },
+  qualityKey() { const q = SAVE.settings.quality; return q === 'auto' || !QUALITY[q] ? this.autoQ : q; },
+
+  applyQuality() {
+    const Q = (this.Q = QUALITY[this.qualityKey()]);
+    if (this.world) { this.world.setQuality(Q); this.sky.setShadows(Q.shadows); for (const c of this.sky.clouds) c.visible = !!Q.clouds; }
+    this.menu.sky.setShadows(0); this.dyn = 1; this.resize();
+  },
+
+  resize() {
+    if (!this.renderer) return; const w = innerWidth, h = innerHeight, Q = this.Q;
+    const pr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, Q.cap) * Q.scale * this.dyn);
+    this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.pr = pr;
+    const a = w / h; this.menu.camera.aspect = a; this.menu.camera.updateProjectionMatrix();
+    if (this.camera) { this.camera.aspect = a; this.camera.updateProjectionMatrix(); }
+    if (this.fx) this.fx.setScale(h * pr);
+    this.dirty = true;
+  },
+
+  bindGlobal() {
+    addEventListener('resize', () => { this.resize(); this.checkPortrait(); });
+    addEventListener('orientationchange', () => setTimeout(() => { this.resize(); this.checkPortrait(); }, 250));
+    const unlock = () => { Audio.unlock(); if (!this.audioReady) { this.audioReady = true; if (this.mode === 'menu') Audio.music(true); } };
+    for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, unlock, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
+    addEventListener('blur', () => this.autoPause());
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.autoPause(); });
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Input.active) { if (this.ui.settingsOver) this.ui.closeSettingsOver(); else if (this.ui.cur === 'custom' || this.ui.cur === 'shop' || this.ui.cur === 'settings') this.ui.back(); } });
+    // botões da partida
+    $('map-close').addEventListener('click', () => this.hud.closeOverlays());
+    $('bag-close').addEventListener('click', () => this.hud.closeOverlays());
+    $('p-resume').addEventListener('click', () => { Audio.play('click'); this.hud.closeOverlays(); });
+    $('p-settings').addEventListener('click', () => { Audio.play('click'); this.ui.openSettingsOver(); });
+    $('p-quit').addEventListener('click', async () => { Audio.play('click'); if (await this.ui.confirm('Sair da partida?', 'Você perde o progresso desta partida e não ganha moedas.')) this.toMenu(); });
+    // ponte com o app Android (botão Voltar e pausa ao sair do app)
+    window.__back = () => {
+      if (this.ui.settingsOver) { this.ui.closeSettingsOver(); return true; }
+      if ($('confirm').classList.contains('show')) { this.ui.confirmClose(false); return true; }
+      if (this.mode === 'game' && this.match) { if (this.hud.overlay) this.hud.closeOverlays(); else if (!this.match.over) this.hud.toggle('pause'); return true; }
+      if (this.mode === 'loading' || this.starting) return true;
+      if (this.ui.cur === 'result') { this.toMenu(); return true; }
+      if (['custom', 'shop', 'settings'].includes(this.ui.cur)) { this.ui.back(); return true; }
+      return false;
+    };
+    window.__appPause = () => this.autoPause();
+    if (TEST) { window.__app = this; this.Input = Input; }
+  },
+
+  checkPortrait() { if (innerHeight > innerWidth && this.mode === 'game' && this.match && !this.match.over && !this.hud.overlay) this.hud.toggle('pause'); },
+  autoPause() { if (this.mode === 'game' && this.match && !this.match.over && !this.hud.overlay && !TEST) this.hud.toggle('pause'); },
+
+  setMode(m) {
+    this.mode = m;
+    if (m === 'menu') {
+      Input.active = false; Input.enabled = false; Input.reset(); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) { /* ok */ }
+      if (this.hud) this.hud.closeOverlays(true);
+      if (this.audioReady) Audio.music(true);
+    }
+  },
+
+  // ---------- partida ----------
+  async initGame(progress) {
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.3, 3000); this.camera.rotation.order = 'YXZ';
+    this.scene.add(this.camera);
+    this.sky = new Sky(this.scene, this.renderer); this.sky.addClouds(18, 2600);
+    this.world = new World(this.scene); await this.world.build((p, t) => progress(p * 0.8, t));
+    this.fx = new FX(this.scene);
+    this.cabin = new THREE.PointLight(0xfff0d8, 0, 16, 1.6); this.scene.add(this.cabin); // luz interna do avião (sempre presente = sem recompilar shaders)
+    progress(0.8, 'Preparando sistemas de jogo'); await frame();
+    this.loot = new LootManager(this.scene, this.world); this.zone = new Zone(this.scene, this.world);
+    this.applyQuality();
+  },
+
+  async startMatch() {
+    if (this.starting) return; this.starting = true;
+    try {
+      // tela cheia + paisagem (precisa estar dentro do toque do usuário)
+      try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ok */ }
+      Audio.unlock(); Audio.music(false);
+      const t0 = performance.now();
+      this.mode = 'loading'; Input.active = false; Input.enabled = false; Input.reset();
+      await this.ui.go('loading'); this.ui.tip(); this.ui.loading(0.02, 'Preparando...');
+      const first = !this.world;
+      if (first) await this.initGame((p, t) => this.ui.loading(p, t));
+      this.ui.loading(0.84, 'Reiniciando a ilha'); await frame();
+      if (this.match) { this.match.dispose(); this.match = null; }
+      const m = new Match(this, 10); this.hud.attach(m); m.start(); this.match = m;
+      this.ui.loading(0.93, 'Compilando shaders'); await frame();
+      this.resize(); m.update(0.016); this.updateFog(1);
+      try { this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); } catch (e) { /* ok */ }
+      this.ui.loading(1, 'Pronto!'); await sleep(Math.max(250, 1100 - (performance.now() - t0)));
+      this.mode = 'game'; this.grace = 6; this.fpsAcc = this.fpsN = 0;
+      await this.ui.go('game');
+      Input.reset(); Input.active = true; Input.enabled = true;
+    } catch (err) {
+      console.error(err); this.ui.toast('Erro ao iniciar a partida'); this.mode = 'menu'; await this.ui.go('menu');
+    } finally { this.starting = false; }
+  },
+
+  onMatchEnd(res) { Input.enabled = false; Input.reset(); this.ui.result(res); this.ui.go('result', { noStack: true }); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) { /* ok */ } },
+
+  async toMenu() {
+    await this.ui.go('menu', { noStack: true });
+    if (this.match) { this.match.dispose(); this.match = null; this.hud.attach(null); }
+  },
+
+  // ---------- por quadro ----------
+  updateFog(dt) {
+    if (!this.scene) return; const m = this.match, F = this.scene.fog, st = m ? m.player.state : 'ground', air = st === 'plane' || st === 'fall' || st === 'chute';
+    const tn = air ? 350 : 60, tf = air ? Math.max(this.Q.fog, 2300) : this.Q.fog, k = Math.min(1, dt * 1.6);
+    F.near += (tn - F.near) * k; F.far += (tf - F.far) * k; this.camera.far = Math.max(F.far + 250, 900); this.camera.updateProjectionMatrix();
+  },
+
+  handleInput() {
+    const m = this.match, h = this.hud, ui = this.ui;
+    if (Input.pressed('pause')) { if (ui.settingsOver) ui.closeSettingsOver(); else if (h.overlay) h.closeOverlays(); else if (!m.over) h.toggle('pause'); }
+    if (m.over || ui.settingsOver) return;
+    if (Input.pressed('map')) h.toggle('map');
+    if (Input.pressed('bag') && m.player.alive && m.player.state !== 'plane') h.toggle('bag');
+  },
+
+  cabinLight() {
+    const m = this.match; if (!this.cabin) return;
+    if (m && m.planeActive && m.player.state === 'plane') { m.plane.mesh.updateMatrixWorld(); this.cabin.position.set(0, 2.3, 0.4); m.plane.mesh.localToWorld(this.cabin.position); this.cabin.intensity = 22; } else this.cabin.intensity = 0;
+  },
+
+  adaptive(dt) {
+    this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc < 2.5) return;
+    const fps = this.fpsN / this.fpsAcc; this.fpsAcc = this.fpsN = 0;
+    if (this.grace > 0) { this.grace -= 2.5; return; }
+    const old = this.dyn;
+    if (fps < 40) this.dyn = Math.max(0.55, this.dyn - 0.12); else if (fps > 56 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.06);
+    if (old !== this.dyn) this.resize();
+    if (SAVE.settings.quality === 'auto' && this.dyn <= 0.6 && fps < 28 && this.autoQ !== 'low') { this.autoQ = 'low'; this.applyQuality(); }
+  },
+
+  loop(t) {
+    requestAnimationFrame((x) => this.loop(x));
+    const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (dt <= 0) return;
+    const r = this.renderer;
+    if (this.mode === 'menu' || (this.mode === 'boot')) { Input.clearPressed(); this.menu.update(dt); r.render(this.menu.scene, this.menu.camera); return; }
+    if (this.mode === 'game' && this.match) {
+      const m = this.match;
+      if (Input.active) this.handleInput();
+      m.update(dt); this.cabinLight(); this.updateFog(dt);
+      if (!m.paused && !m.over) this.adaptive(dt);
+      if (!m.paused || this.dirty) { r.render(this.scene, this.camera); this.dirty = false; } // em pausa o último quadro permanece na tela (economiza bateria)
+    }
+  },
+};
+
+app.boot().catch((e) => { console.error(e); const t = document.getElementById('boottxt'); if (t) { t.textContent = 'Erro ao iniciar: ' + (e && e.message ? e.message : e); t.style.color = '#ff8a7a'; } });

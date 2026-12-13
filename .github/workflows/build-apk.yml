@@ -1,0 +1,52 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ultima-zona-apk]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Gerar chave de assinatura
+        run: |
+          mkdir -p keystore
+          keytool -genkeypair -keystore keystore/ultimazona.jks \
+            -storepass ultimazona -keypass ultimazona -alias ultimazona \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Ultima Zona, O=Ultima Zona, C=BR"
+
+      - name: Compilar APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/release/app-release.apk Ultima-Zona.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultima-Zona-apk
+          path: Ultima-Zona.apk
+
+      - name: Publicar em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "ultima-zona-apk-${{ github.run_number }}" Ultima-Zona.apk \
+            --target "${{ github.sha }}" \
+            --title "Última Zona APK #${{ github.run_number }}" \
+            --notes "APK de teste da Última Zona. Instale permitindo apps de fontes desconhecidas."

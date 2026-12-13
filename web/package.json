@@ -1,0 +1,17 @@
+{
+  "name": "ultima-zona",
+  "version": "0.1.0",
+  "description": "Última Zona - Battle Royale 3D (Three.js) para Android/navegador",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "type": "module"
+}
