@@ -1,7 +1,7 @@
 // Cenário 3D do menu: rua de uma cidade abandonada ao entardecer, com o personagem principal em primeiro plano.
 import * as THREE from 'three';
 import { Layer, addBuilding, addCar, addCrate, addLamp } from './lbuilder.js';
-import { textures } from './textures.js';
+import { textures, FACADE_DEFS } from './textures.js';
 import { Sky } from './sky.js';
 import { Character } from './character.js';
 import { buildChute } from './vehicles3d.js';
@@ -23,7 +23,7 @@ export class MenuScene {
   }
 
   build() {
-    const T = textures(), F = new Layer(), P = new Layer(), r = mulberry32(2024);
+    const T = textures(), Fs = FACADE_DEFS.map(() => new Layer()), P = new Layer(), RL = new Layer(), r = mulberry32(2024);
     // ruas e calçadas
     const rd = new THREE.PlaneGeometry(14, 320); rd.rotateX(-Math.PI / 2); rd.translate(0, 0.01, -150); const uv = rd.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 20);
     this.scene.add(new THREE.Mesh(rd, new THREE.MeshLambertMaterial({ map: T.road })));
@@ -35,7 +35,7 @@ export class MenuScene {
       let z = 10;
       while (z > -230) {
         const len = 14 + r() * 14, w = 13 + r() * 8, fl = 3 + Math.floor(r() * 7), x0 = s < 0 ? -10 - w : 10, x1 = s < 0 ? -10 : 10 + w;
-        addBuilding(F, P, NOCOL, r, { x0, x1, z0: z - len, z1: z, gy: 0, floors: fl, side: s < 0 ? 1 : 3, color: WALLS[Math.floor(r() * WALLS.length)], roofColor: '#3d3d40' });
+        const fi = Math.floor(r() * FACADE_DEFS.length); addBuilding(Fs[fi], P, NOCOL, r, { x0, x1, z0: z - len, z1: z, gy: 0, floors: fl, side: s < 0 ? 1 : 3, color: FACADE_DEFS[fi].base, tint: '#d4cdc6', trim: '#e8dfd2', roof: 'flat', roofColor: '#5a5a60', RL });
         if (r() < 0.35) P.box(x0 + 1, 0, z - len + 1, x1 - 1, 0.01, z - 1, '#000'); // sombra no vão
         z -= len + 1 + r() * 4;
       }
@@ -49,7 +49,8 @@ export class MenuScene {
     for (let i = 0; i < 10; i++) { const z = 6 - i * 24, s = i % 2 ? 1 : -1; addLamp(P, NOCOL, s * 7.6, z, 0); }
     // placa de lajes caídas
     P.quad([2, 0, -12], [6.4, 0, -12], [6.4, 2.6, -16], [2, 2.6, -16], '#8a8780', null, [0, 1, 1]);
-    this.scene.add(F.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: T.facade }), false), P.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: T.plain }), false));
+    Fs.forEach((L, i) => { if (L.n) this.scene.add(L.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: T.facades[i] }), false)); });
+    this.scene.add(P.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map: T.plain }), false));
     // fumaça distante
     this.smoke = [];
     for (let i = 0; i < 9; i++) {

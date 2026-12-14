@@ -8,10 +8,10 @@ import { MAP } from './config.js';
 const CHN = 8, CHS = MAP.size / CHN;
 
 function pineGeo() {
-  return merge([cyl(0.22, 0.34, 2.6, 6, '#5a3d27', 0, 1.3, 0), part(new THREE.ConeGeometry(2.1, 3.6, 7), '#2f5a2c', 0, 3.8, 0), part(new THREE.ConeGeometry(1.6, 3.2, 7), '#356431', 0, 5.7, 0), part(new THREE.ConeGeometry(1.05, 2.8, 7), '#3d7037', 0, 7.5, 0)]);
+  return merge([cyl(0.22, 0.34, 2.6, 6, '#7a4a28', 0, 1.3, 0), part(new THREE.ConeGeometry(2.1, 3.6, 7), '#1f8a3c', 0, 3.8, 0), part(new THREE.ConeGeometry(1.6, 3.2, 7), '#27a043', 0, 5.7, 0), part(new THREE.ConeGeometry(1.05, 2.8, 7), '#34b84d', 0, 7.5, 0)]);
 }
 function oakGeo() {
-  return merge([cyl(0.25, 0.4, 3.0, 6, '#5d432c', 0, 1.5, 0), part(new THREE.IcosahedronGeometry(2.4, 0), '#4d8a35', 0, 4.6, 0, 0, 0.4, 0, 1, 0.88, 1), part(new THREE.IcosahedronGeometry(1.6, 0), '#5f9b3e', 1.3, 3.7, 0.5), part(new THREE.IcosahedronGeometry(1.5, 0), '#447a30', -1.2, 3.9, -0.6)]);
+  return merge([cyl(0.25, 0.4, 3.0, 6, '#7d4e2c', 0, 1.5, 0), part(new THREE.IcosahedronGeometry(2.4, 0), '#4cbc30', 0, 4.6, 0, 0, 0.4, 0, 1, 0.88, 1), part(new THREE.IcosahedronGeometry(1.6, 0), '#76d23e', 1.3, 3.7, 0.5), part(new THREE.IcosahedronGeometry(1.5, 0), '#38a02c', -1.2, 3.9, -0.6)]);
 }
 function rockGeo() {
   const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = g.attributes.position, r = mulberry32(5), v = new THREE.Vector3(), seen = new Map();
@@ -20,7 +20,7 @@ function rockGeo() {
     if (!seen.has(k)) seen.set(k, 0.75 + r() * 0.5); v.multiplyScalar(seen.get(k)); v.y *= 0.75; p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals(); g.deleteAttribute('uv');
-  const n = p.count, col = new Float32Array(n * 3), c = new THREE.Color('#8a867e');
+  const n = p.count, col = new Float32Array(n * 3), c = new THREE.Color('#a29c92');
   for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;

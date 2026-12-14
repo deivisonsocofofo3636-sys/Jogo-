@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WEAPONS, AMMO, ARMOR, CONSUMABLES, RARITY } from './config.js';
 import { Audio } from './audio.js';
+import { variantKey, itemGeo, itemScale } from './items3d.js';
 
 const CAP = 1300, CELL = 16;
 const WLIST = { 0: ['viper', 'zumbido'], 1: ['aurora', 'trovao'], 2: ['falcao'] };
@@ -38,44 +39,56 @@ export function rollItem(r, tier) {
 export class LootManager {
   constructor(scene, world) {
     this.world = world; this.items = []; this.free = []; this.grid = new Map(); this.t = 0; this.near = [];
-    const bg = new THREE.BoxGeometry(1, 1, 1);
-    this.boxes = new THREE.InstancedMesh(bg, new THREE.MeshLambertMaterial({ color: 0xffffff }), CAP);
+    this.V = new Map(); this.vmat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const beam = new THREE.CylinderGeometry(0.07, 0.07, 6, 5, 1, true); beam.translate(0, 3, 0);
     this.beams = new THREE.InstancedMesh(beam, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }), CAP);
-    for (const m of [this.boxes, this.beams]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
-    this.boxes.count = this.beams.count = 0; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(); this.col = new THREE.Color();
+    for (const m of [this.beams]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
+    this.beams.count = 0; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(); this.col = new THREE.Color();
     this.scene = scene;
   }
 
-  clear() { this.items.length = 0; this.free.length = 0; this.grid.clear(); this.boxes.count = this.beams.count = 0; }
+  clear() { this.items.length = 0; this.free.length = 0; this.grid.clear(); this.beams.count = 0; for (const v of this.V.values()) { v.n = 0; v.free.length = 0; v.mesh.count = 0; } }
+
+  // malha instanciada de uma variante (arma, munição, colete, capacete, consumível), criada sob demanda
+  variant(it) {
+    const k = variantKey(it); let v = this.V.get(k);
+    if (!v) {
+      const mesh = new THREE.InstancedMesh(itemGeo(it, itemColor(it)), this.vmat, 420);
+      mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.castShadow = false; this.scene.add(mesh);
+      v = { mesh, n: 0, free: [], k: itemScale(it) }; this.V.set(k, v);
+    }
+    return v;
+  }
 
   key(x, z) { return Math.floor(x / CELL) + ',' + Math.floor(z / CELL); }
 
   spawn(def, x, z, y) {
+    const probe = { ...def }, vr = this.variant(probe);
+    let vi;
+    if (vr.free.length) vi = vr.free.pop(); else { if (vr.n >= 420) return null; vi = vr.n++; vr.mesh.count = vr.n; }
     let idx;
-    if (this.free.length) idx = this.free.pop(); else { if (this.items.length >= CAP) return null; idx = this.items.length; this.items.push(null); this.boxes.count = this.beams.count = this.items.length; }
-    const it = { ...def, x, z, y: y == null ? this.world.height(x, z) : y, idx, active: true, rot: Math.random() * 6.28 };
+    if (this.free.length) idx = this.free.pop(); else { if (this.items.length >= CAP) { vr.free.push(vi); return null; } idx = this.items.length; this.items.push(null); this.beams.count = this.items.length; }
+    const it = { ...def, x, z, y: y == null ? this.world.height(x, z) : y, idx, vi, vr, active: true, rot: Math.random() * 6.28 };
     it.color = itemColor(it); it.name = itemName(it); this.items[idx] = it;
     const k = this.key(x, z); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(it);
-    this.col.set(it.color); this.boxes.setColorAt(idx, this.col); this.beams.setColorAt(idx, this.col);
-    this.write(it, 0); if (this.boxes.instanceColor) this.boxes.instanceColor.needsUpdate = this.beams.instanceColor.needsUpdate = true;
+    this.col.set(it.color); this.beams.setColorAt(idx, this.col);
+    this.write(it, 0); if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     return it;
   }
 
   write(it, bob) {
-    const sz = it.kind === 'weapon' ? [0.8, 0.14, 0.26] : it.kind === 'ammo' ? [0.34, 0.26, 0.34] : it.kind === 'cons' ? [0.32, 0.28, 0.32] : [0.46, 0.42, 0.3];
-    this.e.set(0, it.rot, 0); this.q.setFromEuler(this.e); this.p.set(it.x, it.y + 0.35 + bob, it.z); this.s.set(...sz);
-    this.m.compose(this.p, this.q, this.s); this.boxes.setMatrixAt(it.idx, this.m);
+    this.e.set(0, it.rot, 0); this.q.setFromEuler(this.e); this.p.set(it.x, it.y + 0.4 + bob, it.z); this.s.setScalar(it.vr.k);
+    this.m.compose(this.p, this.q, this.s); it.vr.mesh.setMatrixAt(it.vi, this.m); it.vr.mesh.instanceMatrix.needsUpdate = true;
     this.p.set(it.x, it.y, it.z); this.s.set(1, 1, 1); this.m.compose(this.p, this.q, this.s); this.beams.setMatrixAt(it.idx, this.m);
-    this.boxes.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true;
+    this.beams.instanceMatrix.needsUpdate = true;
   }
 
   remove(it) {
     if (!it.active) return; it.active = false;
     const arr = this.grid.get(this.key(it.x, it.z)); if (arr) { const i = arr.indexOf(it); if (i >= 0) arr.splice(i, 1); }
-    this.m.makeScale(0, 0, 0); this.boxes.setMatrixAt(it.idx, this.m); this.beams.setMatrixAt(it.idx, this.m);
-    this.boxes.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true;
-    this.items[it.idx] = { active: false }; this.free.push(it.idx);
+    this.m.makeScale(0, 0, 0); it.vr.mesh.setMatrixAt(it.vi, this.m); this.beams.setMatrixAt(it.idx, this.m);
+    it.vr.mesh.instanceMatrix.needsUpdate = this.beams.instanceMatrix.needsUpdate = true;
+    this.items[it.idx] = { active: false }; this.free.push(it.idx); it.vr.free.push(it.vi);
   }
 
   nearby(x, z, r, out = []) {

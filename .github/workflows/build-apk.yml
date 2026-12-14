@@ -23,7 +23,15 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Gerar chave de assinatura
+      - name: Restaurar chave de assinatura
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: keystore
+          key: ultimazona-keystore-v1
+
+      - name: Gerar chave de assinatura (só na primeira vez)
+        if: steps.key.outputs.cache-hit != 'true'
         run: |
           mkdir -p keystore
           keytool -genkeypair -keystore keystore/ultimazona.jks \

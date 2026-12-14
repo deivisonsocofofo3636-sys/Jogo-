@@ -33,7 +33,7 @@ const app = {
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !Input.touch, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: TEST });
     } catch (e) { return this.fatal('Seu navegador não conseguiu iniciar o WebGL. Atualize o Chrome ou ative a aceleração de hardware.'); }
-    const r = this.renderer; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.setClearColor(0x0b0d10);
+    const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.enabled = true; r.setClearColor(0x0b0d10);
     this.autoQ = this.detectQuality(); this.Q = QUALITY[this.qualityKey()];
     bar(0.35, 'Montando o cenário do menu...'); await frame();
     this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute });
@@ -123,7 +123,7 @@ const app = {
     this.scene.add(this.camera);
     this.sky = new Sky(this.scene, this.renderer); this.sky.addClouds(18, 2600);
     this.world = new World(this.scene); await this.world.build((p, t) => progress(p * 0.8, t));
-    this.fx = new FX(this.scene);
+    this.fx = new FX(this.scene); this.fx.cam = this.camera;
     this.cabin = new THREE.PointLight(0xfff0d8, 0, 16, 1.6); this.scene.add(this.cabin); // luz interna do avião (sempre presente = sem recompilar shaders)
     progress(0.8, 'Preparando sistemas de jogo'); await frame();
     this.loot = new LootManager(this.scene, this.world); this.zone = new Zone(this.scene, this.world);

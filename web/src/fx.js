@@ -19,8 +19,8 @@ export class FX {
     this.next = 0;
     // traçantes
     this.tracers = [];
-    const tg = new THREE.BoxGeometry(0.03, 0.03, 1); tg.translate(0, 0, -0.5);
-    this.tMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+    const tg = new THREE.BoxGeometry(1, 1, 1); tg.translate(0, 0, -0.5);
+    this.tMat = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
     for (let i = 0; i < 28; i++) { const m = new THREE.Mesh(tg, this.tMat); m.visible = false; m.frustumCulled = false; scene.add(m); this.tracers.push({ m, life: 0, max: 0.08 }); }
     this.tn = 0;
     // luz de disparo (única, sempre presente = sem recompilar shaders)
@@ -54,7 +54,9 @@ export class FX {
   tracer(a, b, color) {
     const t = this.tracers[this.tn]; this.tn = (this.tn + 1) % this.tracers.length;
     const len = a.distanceTo(b);
-    t.m.position.copy(a); t.m.lookAt(b); t.m.scale.set(1, 1, Math.min(len, 14)); t.m.visible = true; t.life = 0.07; t.from = a.clone(); t.to = b.clone(); t.len = len;
+    // espessura proporcional à distância da câmera: o traço fica fino na tela, mesmo passando perto dela
+    const dc = this.cam ? this.cam.position.distanceTo(a) : 20, th = Math.min(0.06, Math.max(0.008, dc * 0.0028));
+    t.m.position.copy(a); t.m.lookAt(b); t.m.scale.set(th, th, Math.min(len, 9)); t.m.visible = true; t.life = 0.07; t.from = a.clone(); t.to = b.clone(); t.len = len;
   }
 
   muzzle(pos, big) { this.flash.position.copy(pos); this.flash.intensity = big ? 14 : 9; this.flashT = 0.05; this.burst(pos.x, pos.y, pos.z, { n: 2, speed: 1, spread: 0.5, life: 0.35, s0: 0.25, s1: 0.8, color: 0xcccccc, g: -0.2, a: 0.35 }); }

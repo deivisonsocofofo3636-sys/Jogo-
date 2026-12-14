@@ -31,12 +31,13 @@ export class World {
     this.terrain.buildMeshes(this.group);
     progress(0.25, 'Construindo cidades'); await nextFrame();
     this.settlements = SETTLEMENTS.map((s, i) => buildSettlement(s, this.col, 900 + i * 17));
-    const facMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.facade }), plMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.plain });
+    const lm = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map }), facMats = T.facades.map(lm), plMat = lm(T.plain), tileMat = lm(T.roofTile), metalMat = lm(T.roofMetal);
     this.buildings = [];
     for (const st of this.settlements) {
-      this.group.add(st.F.mesh(facMat), st.P.mesh(plMat));
+      st.Fs.forEach((L, i) => { if (L.n) this.group.add(L.mesh(facMats[i])); });
+      if (st.R.n) this.group.add(st.R.mesh(tileMat)); if (st.M.n) this.group.add(st.M.mesh(metalMat)); this.group.add(st.P.mesh(plMat));
       for (const b of st.buildings) { b.settle = st.def; this.buildings.push(b); }
-      st.F = st.P = null;
+      st.Fs = st.P = st.R = st.M = null;
     }
     progress(0.5, 'Traçando estradas'); await nextFrame();
     this.roadHash = new RoadHash(); this.roads = [];

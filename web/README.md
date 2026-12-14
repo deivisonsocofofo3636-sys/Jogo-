@@ -38,5 +38,12 @@ node build.mjs --dev    # sem minificar
 | `character.js`, `weapons3d.js`, `vehicles3d.js`, `sky.js`, `fx.js`, `textures.js`, `geo.js` | modelos, céu/iluminação, efeitos |
 | `audio.js`, `input.js`, `storage.js`, `config.js`, `util.js` | som sintetizado, controles, save, constantes |
 
+## Versão 0.2 (atualização)
+- HUD: aviso (toast) abaixo dos contadores, botão de mochila no canto superior direito (antes cobria os slots), botões sem sobreposição em telas de 640x360 até 1024x768, traçante de tiro fino.
+- Visual: tone mapping neutro (cores sem lavar), céu/grama/água mais saturados, solo mais claro, árvores e rochas mais vivas.
+- Casas: 8 estilos de fachada coloridos (rosa, amarelo, azul, menta, grafite, tijolo, lilás, terra), janelas alinhadas aos andares, telhados de telha/metal (gable, hip, shed, laje), varandas, chaminés, caixas d'água, cercas, arbustos e paleta própria por cidade.
+- Personagem: rosto, cabelo, mochila, cinto, luvas, botas e roupas mais coloridas.
+- Itens: armas com mais detalhes e cores; itens do chão agora são modelos 3D (armas, munição, coletes, capacetes, bandagem, kit médico, energético).
+
 ## Próximas etapas sugeridas
 Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ranking online, APK com Capacitor.

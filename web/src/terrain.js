@@ -86,7 +86,7 @@ export class Terrain {
     const T = textures(), N = this.N, W = N + 1, CH = 4, per = N / CH;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.ground });
     const C = (h) => new THREE.Color(h);
-    const sand = C('#d3c18b'), wet = C('#a99b72'), g1 = C('#6a8e3d'), g2 = C('#87a24a'), forest = C('#3d6a2b'), dirt = C('#8b7852'), rock = C('#88847c'), rock2 = C('#625f59'), snow = C('#e9eff2'), conc = C('#8e8e89'), sea = C('#3f7684');
+    const sand = C('#f2d98e'), wet = C('#c9ae72'), g1 = C('#48b02c'), g2 = C('#74c238'), forest = C('#2a8a30'), dirt = C('#b0824a'), rock = C('#a39d92'), rock2 = C('#7a7468'), snow = C('#f4f9fc'), conc = C('#c9c0ae'), town = C('#b4c874'), port = C('#d2c19a'), sea = C('#1d8fb8');
     const tmp = new THREE.Color(), grp = [];
     const normal = new THREE.Vector3();
     this.meshes = [];
@@ -112,7 +112,7 @@ export class Terrain {
         }
         for (const s of SETTLEMENTS) {
           const dd = Math.hypot(x - s.x, z - s.z), w = 1 - smoothstep(s.r * 0.85, s.r * 1.2, dd);
-          if (w > 0) tmp.lerp(s.type === 'village' ? dirt : conc, w * (s.type === 'village' ? 0.5 : 0.9));
+          if (w > 0) tmp.lerp(s.type === 'village' ? dirt : s.type === 'town' ? town : s.type === 'city' ? conc : port, w * (s.type === 'village' ? 0.5 : s.type === 'town' ? 0.55 : 0.85));
         }
         const v = 0.9 + nz * 0.2; col[k * 3] = tmp.r * v; col[k * 3 + 1] = tmp.g * v; col[k * 3 + 2] = tmp.b * v;
       }
@@ -128,7 +128,7 @@ export class Terrain {
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); this.meshes.push(m);
     }
     // água
-    const wm = new THREE.MeshPhongMaterial({ color: 0x2f86a8, transparent: true, opacity: 0.86, shininess: 110, specular: 0xaaccee, depthWrite: false });
+    const wm = new THREE.MeshPhongMaterial({ color: 0x14a3dc, transparent: true, opacity: 0.88, shininess: 110, specular: 0xbbe0ff, depthWrite: false });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000), wm); water.rotation.x = -Math.PI / 2; water.position.y = -0.05; water.renderOrder = 1;
     scene.add(water); this.water = water;
   }

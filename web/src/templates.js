@@ -45,7 +45,7 @@ export const TEMPLATE = `
       <button class="btn" data-go="settings">${ICON.gear}<span>CONFIGURAÇÕES</span></button>
     </nav>
   </div>
-  <div class="menu-foot"><span>v0.1 · Etapa 1</span><span id="foot-info">Partida solo · 10 bots · ilha de 2 km</span></div>
+  <div class="menu-foot"><span>v0.2 · Etapa 1</span><span id="foot-info">Partida solo · 10 bots · ilha de 2 km</span></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -83,7 +83,7 @@ export const TEMPLATE = `
     <div id="touch"><div id="joyBase"><div id="joyKnob"></div></div></div>
     <div class="g g-all topleft"><div id="minimap"><canvas id="mini" width="300" height="300"></canvas><i class="north">N</i></div><div id="zoneinfo"><i></i><span id="zonetxt">—</span></div></div>
     <div class="g g-all topcenter"><div class="pill"><b id="alive">11</b><small>VIVOS</small></div><div class="pill"><b id="kills">0</b><small>ABATES</small></div></div>
-    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="map" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
+    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" aria-label="Mochila">${ICON.bag}</button><button class="icon-btn" data-act="map" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
     <div id="fps" class="g g-all"></div>
     <div id="banner"><b></b><small></small></div>
     <div id="cross" class="g g-ground"><i></i><i></i><i></i><i></i><u id="hitm"></u></div>
@@ -100,7 +100,6 @@ export const TEMPLATE = `
       <button class="tb crouch" data-act="crouch">${ICON.crouch}</button>
       <button class="tb reload" data-act="reload">${ICON.reload}</button>
       <button class="tb scope" data-act="scope">${ICON.scope}</button>
-      <button class="tb bag" data-act="bag">${ICON.bag}</button>
     </div>
     <button id="prompt" class="g g-ground g-vehicle" data-act="interact"><i></i><span></span></button>
     <div class="g g-vehicle vbtns"><button class="tb brake" data-act="handbrake"><span>FREIO</span></button><div id="speedo"><b id="kmh">0</b><small>km/h</small></div></div>

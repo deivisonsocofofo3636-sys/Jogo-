@@ -158,7 +158,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .pause-card{width:min(340px,90vw)}
 .pause-card .row{display:flex;gap:8px}.pause-card .row .btn{flex:1;padding:0 8px}
 #confirm{z-index:70}
-#toast{position:absolute;left:50%;top:calc(16px + var(--safe-t));transform:translate(-50%,-30px);background:rgba(20,24,30,.95);border:1px solid var(--line);padding:10px 18px;border-radius:24px;font-weight:700;font-size:13px;opacity:0;transition:.3s;z-index:80;pointer-events:none!important;white-space:nowrap}
+#toast{position:absolute;left:50%;top:calc(27vh + var(--safe-t));transform:translate(-50%,-30px);background:rgba(20,24,30,.95);border:1px solid var(--line);padding:10px 18px;border-radius:24px;font-weight:700;font-size:13px;opacity:0;transition:.3s;z-index:80;pointer-events:none!important;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ================= HUD ================= */
@@ -212,7 +212,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 #dmgdir i{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px;transform-origin:center;opacity:0}
 #dmgdir i::before{content:"";position:absolute;left:30px;top:-110px;width:30px;height:46px;background:linear-gradient(0deg,rgba(255,40,40,.0),rgba(255,40,40,.95));clip-path:polygon(50% 0,100% 100%,0 100%)}
 #vitals{position:absolute}
-.botcenter{left:50%;transform:translateX(-50%);bottom:calc(10px + var(--safe-b));width:min(46vw,400px);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.botcenter{left:50%;transform:translateX(-50%);bottom:calc(10px + var(--safe-b));width:min(46vw,400px,calc(100vw - 2*(42vh + 3vw + var(--safe-r) + 6px)));display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .bar{position:relative;height:16px;background:rgba(0,0,0,.55);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
 .bar.hp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#6ff29a,#22b05a);width:100%;transition:width .2s}
 .bar.hp.low i{background:linear-gradient(180deg,#ff7b6b,#d62d2d)}
@@ -238,10 +238,9 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .tb.on,.tb.active{background:rgba(255,176,46,.5);border-color:var(--acc);transform:scale(.93)}
 .tb.fire{right:calc(var(--safe-r) + 3vw);bottom:calc(8vh + var(--safe-b));width:22vh;height:22vh;border-color:rgba(255,120,60,.85);background:rgba(255,100,40,.28)}
 .tb.jump{right:calc(var(--safe-r) + 3vw);bottom:calc(32vh + var(--safe-b));width:13vh;height:13vh}
-.tb.crouch{right:calc(var(--safe-r) + 3vw + 17vh);bottom:calc(31vh + var(--safe-b));width:12vh;height:12vh}
-.tb.reload{right:calc(var(--safe-r) + 3vw + 25vh);bottom:calc(10vh + var(--safe-b));width:12vh;height:12vh}
-.tb.scope{right:calc(var(--safe-r) + 3vw + 24vh);bottom:calc(22vh + var(--safe-b));width:12vh;height:12vh}
-.tb.bag{right:calc(var(--safe-r) + 3vw + 38vh);bottom:calc(9vh + var(--safe-b));width:11vh;height:11vh}
+.tb.crouch{right:calc(var(--safe-r) + 3vw + 16vh);bottom:calc(33vh + var(--safe-b));width:12vh;height:12vh}
+.tb.reload{right:calc(var(--safe-r) + 3vw + 26vh);bottom:calc(8vh + var(--safe-b));width:12vh;height:12vh}
+.tb.scope{right:calc(var(--safe-r) + 3vw + 29vh);bottom:calc(22vh + var(--safe-b));width:12vh;height:12vh}
 #prompt{left:50%;bottom:calc(25vh + var(--safe-b));transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(10,14,20,.86);border:2px solid var(--acc);border-radius:24px;padding:8px 16px;font-weight:800;font-size:13px;letter-spacing:.04em;max-width:60vw}
 #prompt.none{opacity:0!important;visibility:hidden!important}
 #prompt i{width:10px;height:10px;border-radius:2px;background:var(--acc);flex:none}
@@ -260,6 +259,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .airbox .btn{position:absolute;left:50%;bottom:calc(4vh + var(--safe-b));transform:translateX(-50%);width:min(340px,56vw)}
 .airbox .btn:active{transform:translateX(-50%) scale(.96)}
 #hud.m-chute #btn-chute{display:none}
+#hud.m-plane .mini-btns [data-act=bag],#hud.m-air .mini-btns [data-act=bag],#hud.m-chute .mini-btns [data-act=bag],#hud.m-dead .mini-btns [data-act=bag]{display:none}
 
 /* overlays do jogo */
 .map-card{width:min(96vw,calc(100vh * .96 + 40px));padding:12px}

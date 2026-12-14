@@ -13,16 +13,16 @@ export const CHARACTERS = [
   { id: 0, name: 'Rafa',  role: 'Vanguarda', skin: '#e0ac86', hair: '#2b1e16', style: 'short', acc: 'cap',     build: 1.0 },
   { id: 1, name: 'Nina',  role: 'Sombra',    skin: '#8d5a3b', hair: '#121212', style: 'pony',  acc: 'goggles', build: 0.93 },
   { id: 2, name: 'Kaito', role: 'Ferro',     skin: '#f0c8a0', hair: '#1a1a1a', style: 'spiky', acc: 'bandana', build: 1.05 },
-  { id: 3, name: 'Luna',  role: 'Lince',     skin: '#c98e66', hair: '#a43b2a', style: 'bob',   acc: 'none',    build: 0.95 },
+  { id: 3, name: 'Luna',  role: 'Lince',     skin: '#c98e66', hair: '#d6422f', style: 'bob',   acc: 'none',    build: 0.95 },
 ];
 
 export const OUTFITS = [
-  { id: 0, name: 'Padrão Urbano', jacket: '#4d5a45', pants: '#4a4f57', accent: '#c8892b', price: 0 },
-  { id: 1, name: 'Neve Ártica',   jacket: '#d6dde2', pants: '#8794a0', accent: '#3aa0d8', price: 300 },
-  { id: 2, name: 'Rubro Sangue',  jacket: '#8a1f24', pants: '#3a3a40', accent: '#f2c230', price: 450 },
-  { id: 3, name: 'Ouro Velho',    jacket: '#a98a3a', pants: '#5a4d36', accent: '#f4f0e6', price: 700 },
-  { id: 4, name: 'Noite Neon',    jacket: '#2b2f55', pants: '#262a4a', accent: '#2de2c4', price: 800 },
-  { id: 5, name: 'Camuflagem',    jacket: '#5d6a3a', pants: '#4a5230', accent: '#9cae5a', price: 350 },
+  { id: 0, name: 'Padrão Urbano', jacket: '#3f9a4a', pants: '#4b5d78', accent: '#ff8a1f', price: 0 },
+  { id: 1, name: 'Neve Ártica',   jacket: '#e8f2fa', pants: '#6f8fb5', accent: '#2fb4ff', price: 300 },
+  { id: 2, name: 'Rubro Sangue',  jacket: '#d52a35', pants: '#2c3042', accent: '#ffd23a', price: 450 },
+  { id: 3, name: 'Ouro Velho',    jacket: '#e0a82e', pants: '#6b4a2b', accent: '#fff4dc', price: 700 },
+  { id: 4, name: 'Noite Neon',    jacket: '#5a3bd6', pants: '#2a2f6a', accent: '#2de2c4', price: 800 },
+  { id: 5, name: 'Camuflagem',    jacket: '#6f8f34', pants: '#566b2a', accent: '#d6e06a', price: 350 },
 ];
 
 export const CHUTES = [

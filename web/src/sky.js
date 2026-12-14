@@ -16,9 +16,9 @@ void main(){
 
 // Pontos-chave: t=0 tarde clara → t=1 pôr do sol
 const KEYS = [
-  { sunEl: 58, sun: '#fff3dc', sunI: 2.6, top: '#3f78c4', hor: '#bcd5ea', hemiS: '#9fc4ee', hemiG: '#6a6a55', hemiI: 1.05, fog: '#bcd5ea' },
-  { sunEl: 34, sun: '#ffe2b0', sunI: 2.4, top: '#4a6fb0', hor: '#e8d3b8', hemiS: '#9ab4de', hemiG: '#6a604a', hemiI: 0.95, fog: '#e2d0b8' },
-  { sunEl: 12, sun: '#ff9a52', sunI: 2.1, top: '#4a4f8c', hor: '#f4a070', hemiS: '#8d8fc4', hemiG: '#5b4a42', hemiI: 0.85, fog: '#e8a37c' },
+  { sunEl: 58, sun: '#fff1d0', sunI: 2.5, top: '#2373e8', hor: '#9fd6ff', hemiS: '#a6d0ff', hemiG: '#8fa24e', hemiI: 1.4, fog: '#a4d3fa' },
+  { sunEl: 34, sun: '#ffd8a0', sunI: 2.4, top: '#3a6ed6', hor: '#ffd2a0', hemiS: '#a8c4f4', hemiG: '#9a8248', hemiI: 1.25, fog: '#f4d0a4' },
+  { sunEl: 12, sun: '#ff8a3c', sunI: 2.1, top: '#4a3cb0', hor: '#ff9658', hemiS: '#a094e0', hemiG: '#80584a', hemiI: 1.1, fog: '#f4945c' },
 ];
 
 export class Sky {

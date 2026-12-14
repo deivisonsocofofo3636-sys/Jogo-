@@ -10,8 +10,8 @@ android {
         applicationId 'br.ultimazona.game'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '0.1'
+        versionCode 2
+        versionName '0.2'
     }
 
     // Chave de assinatura de uso pessoal (instalar direto no celular). Para publicar na Play Store, gere a sua própria.
