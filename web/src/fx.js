@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { textures } from './textures.js';
 
-const MAXP = 360;
+const MAXP = 440;
 const PV = `attribute float aSize; attribute vec4 aColor; varying vec4 vC; uniform float uScale;
 void main(){ vC = aColor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`;
 const PF = `varying vec4 vC; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vC.rgb, vC.a * t.a); if(gl_FragColor.a < 0.01) discard; }`;
@@ -57,6 +57,13 @@ export class FX {
     // espessura proporcional à distância da câmera: o traço fica fino na tela, mesmo passando perto dela
     const dc = this.cam ? this.cam.position.distanceTo(a) : 20, th = Math.min(0.06, Math.max(0.008, dc * 0.0028));
     t.m.position.copy(a); t.m.lookAt(b); t.m.scale.set(th, th, Math.min(len, 9)); t.m.visible = true; t.life = 0.07; t.from = a.clone(); t.to = b.clone(); t.len = len;
+  }
+
+  explosion(x, y, z) {
+    this.burst(x, y + 0.4, z, { n: 16, speed: 9, spread: 2.2, life: 0.45, s0: 1.3, s1: 2.8, color: 0xffa030, g: -1, a: 1 });
+    this.burst(x, y + 0.6, z, { n: 14, speed: 5, spread: 2, up: 0.8, life: 1.4, s0: 1.6, s1: 4.6, color: 0x575c62, g: -0.6, a: 0.65 });
+    this.burst(x, y + 0.3, z, { n: 12, speed: 11, spread: 2.4, up: 0.6, life: 0.7, s0: 0.5, s1: 0.2, color: 0x8a7650, g: 12, a: 0.9 });
+    this.flash.position.set(x, y + 1.2, z); this.flash.intensity = 40; this.flashT = 0.14;
   }
 
   muzzle(pos, big) { this.flash.position.copy(pos); this.flash.intensity = big ? 14 : 9; this.flashT = 0.05; this.burst(pos.x, pos.y, pos.z, { n: 2, speed: 1, spread: 0.5, life: 0.35, s0: 0.25, s1: 0.8, color: 0xcccccc, g: -0.2, a: 0.35 }); }

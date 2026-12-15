@@ -47,3 +47,16 @@ node build.mjs --dev    # sem minificar
 
 ## Próximas etapas sugeridas
 Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ranking online, APK com Capacitor.
+
+
+## Versão 0.3 (Mega Atualização)
+
+- **Partidas de 10, 25 ou 50 jogadores** (seletor no rodapé do menu). Bots distantes não são desenhados nem animados (LOD) e a IA deles roda em frequência menor; o loot aumenta com o tamanho da partida.
+- **3 armas novas**: Pioneiro R-44 (revólver), Corvo DM-9 (fuzil de precisão) e Ceifador LMG (metralhadora), com modelo 3D, som e loot.
+- **Granadas**: botão/chip no HUD (tecla G) ou JOGAR na mochila. Pavio de 2,5 s, quique em paredes e terreno, dano em área com oclusão por paredes. Os bots também usam.
+- **Moto**: terceiro veículo, mais rápida, inclina nas curvas.
+- **Props no mapa**: postes nas estradas, carcaças de carros, barris, caçambas e fardos de feno, todos com colisão.
+- **Clima por partida**: céu limpo, névoa ou chuva (chuva com partículas, som, céu mais escuro e visão reduzida).
+- **Perfil** (toque no seu nome no menu): nível e XP, 3 missões diárias com moedas, estatísticas e últimas partidas.
+- **Loja**: 4 roupas e 3 paraquedas novos.
+- Tudo salvo no aparelho (`ultimazona.save.v1`); saves antigos continuam válidos.

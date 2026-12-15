@@ -84,7 +84,7 @@ const app = {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
     addEventListener('blur', () => this.autoPause());
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.autoPause(); });
-    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Input.active) { if (this.ui.settingsOver) this.ui.closeSettingsOver(); else if (this.ui.cur === 'custom' || this.ui.cur === 'shop' || this.ui.cur === 'settings') this.ui.back(); } });
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Input.active) { if (this.ui.settingsOver) this.ui.closeSettingsOver(); else if (this.ui.cur === 'custom' || this.ui.cur === 'shop' || this.ui.cur === 'profile' || this.ui.cur === 'settings') this.ui.back(); } });
     // botões da partida
     $('map-close').addEventListener('click', () => this.hud.closeOverlays());
     $('bag-close').addEventListener('click', () => this.hud.closeOverlays());
@@ -98,7 +98,7 @@ const app = {
       if (this.mode === 'game' && this.match) { if (this.hud.overlay) this.hud.closeOverlays(); else if (!this.match.over) this.hud.toggle('pause'); return true; }
       if (this.mode === 'loading' || this.starting) return true;
       if (this.ui.cur === 'result') { this.toMenu(); return true; }
-      if (['custom', 'shop', 'settings'].includes(this.ui.cur)) { this.ui.back(); return true; }
+      if (['custom', 'shop', 'profile', 'settings'].includes(this.ui.cur)) { this.ui.back(); return true; }
       return false;
     };
     window.__appPause = () => this.autoPause();
@@ -143,7 +143,7 @@ const app = {
       if (first) await this.initGame((p, t) => this.ui.loading(p, t));
       this.ui.loading(0.84, 'Reiniciando a ilha'); await frame();
       if (this.match) { this.match.dispose(); this.match = null; }
-      const m = new Match(this, 10); this.hud.attach(m); m.start(); this.match = m;
+      const m = new Match(this, Math.max(1, (SAVE.matchSize || 10) - 1)); this.hud.attach(m); m.start(); this.match = m;
       this.ui.loading(0.93, 'Compilando shaders'); await frame();
       this.resize(); m.update(0.016); this.updateFog(1);
       try { this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); } catch (e) { /* ok */ }
@@ -166,7 +166,7 @@ const app = {
   // ---------- por quadro ----------
   updateFog(dt) {
     if (!this.scene) return; const m = this.match, F = this.scene.fog, st = m ? m.player.state : 'ground', air = st === 'plane' || st === 'fall' || st === 'chute';
-    const tn = air ? 350 : 60, tf = air ? Math.max(this.Q.fog, 2300) : this.Q.fog, k = Math.min(1, dt * 1.6);
+    const fk = m && m.wx ? m.wx.fogK : 1, tn = (air ? 350 : 60) * Math.max(0.4, fk), tf = air ? Math.max(this.Q.fog * fk, 2300 * Math.max(fk, 0.45)) : this.Q.fog * fk, k = Math.min(1, dt * 1.6);
     F.near += (tn - F.near) * k; F.far += (tf - F.far) * k; this.camera.far = Math.max(F.far + 250, 900); this.camera.updateProjectionMatrix();
   },
 

@@ -3,9 +3,10 @@ import { CHARACTERS, OUTFITS, CHUTES, TIPS, QUALITY } from './config.js';
 import { SAVE, save, resetSave } from './storage.js';
 import { Audio } from './audio.js';
 import { fmtTime } from './util.js';
+import { levelInfo, ensureMissions, claimMission, POOL } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
-const ALL = ['boot', 'menu', 'custom', 'shop', 'settings', 'loading', 'game', 'result'];
+const ALL = ['boot', 'menu', 'custom', 'shop', 'profile', 'settings', 'loading', 'game', 'result'];
 
 export class UI {
   constructor(app) {
@@ -37,14 +38,17 @@ export class UI {
     if (name === 'menu') { ms.frameFor('menu'); ms.setLook({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute }); this.refreshMenu(); }
     if (name === 'custom') { ms.frameFor('custom'); this.tab.custom = 'char'; this.renderTabs('custom'); this.renderCustom(); $('inp-name').value = SAVE.name; this.coins(); }
     if (name === 'shop') { ms.frameFor('shop'); this.sel.shop = { outfit: SAVE.outfit, chute: SAVE.chute }; this.renderTabs('shop'); this.renderShop(); this.coins(); this.dailyUI(); }
+    if (name === 'profile') { ms.frameFor('menu'); this.renderProfile(); this.coins(); }
     if (name === 'settings') this.renderSettings();
-    if (name === 'menu' || name === 'custom' || name === 'shop' || name === 'settings') this.app.setMode('menu');
+    if (name === 'menu' || name === 'custom' || name === 'shop' || name === 'settings' || name === 'profile') this.app.setMode('menu');
   }
 
   coins() { document.querySelectorAll('.coins-v,#coins').forEach((e) => (e.textContent = SAVE.coins)); }
+  sizesUI() { document.querySelectorAll('#sizes button').forEach((b) => b.classList.toggle('on', +b.dataset.n === SAVE.matchSize)); }
   refreshMenu() {
+    this.sizesUI();
     $('pname').textContent = SAVE.name; $('avatar').textContent = (SAVE.name[0] || 'J').toUpperCase(); this.coins();
-    const n = (v, a, b) => v + ' ' + (v === 1 ? a : b); $('pstats').textContent = `${n(SAVE.stats.matches, 'partida', 'partidas')} · ${n(SAVE.stats.wins, 'vitória', 'vitórias')} · ${n(SAVE.stats.kills, 'abate', 'abates')}`;
+    const n = (v, a, b) => v + ' ' + (v === 1 ? a : b); $('pstats').textContent = `Nv. ${levelInfo().lvl} · ${n(SAVE.stats.matches, 'partida', 'partidas')} · ${n(SAVE.stats.wins, 'vitória', 'vitórias')} · ${n(SAVE.stats.kills, 'abate', 'abates')}`;
   }
 
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(this._t); this._t = setTimeout(() => e.classList.remove('on'), 1900); }
@@ -53,6 +57,10 @@ export class UI {
     document.addEventListener('click', (e) => {
       const g = e.target.closest('[data-go]'); if (g) { Audio.unlock(); Audio.play('click'); this.go(g.dataset.go); return; }
       if (e.target.closest('[data-back]')) { Audio.play('back'); if (this.settingsOver) this.closeSettingsOver(); else this.back(); }
+    });
+    $('sizes').addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return; Audio.unlock(); Audio.play('click'); SAVE.matchSize = +b.dataset.n; save(); this.sizesUI();
+      if (SAVE.matchSize === 50 && this.app.qualityKey() === 'low') this.toast('50 jogadores exige um aparelho forte; se travar, use 25');
     });
     $('btn-play').addEventListener('click', () => { Audio.unlock(); Audio.play('click'); this.app.startMatch(); });
     $('inp-name').addEventListener('input', (e) => { SAVE.name = e.target.value.replace(/[<>&]/g, '').slice(0, 14) || 'Jogador'; save(); });
@@ -124,6 +132,24 @@ export class UI {
   }
   dailyUI() { const left = 20 * 3600 * 1000 - (Date.now() - (SAVE.daily || 0)); const b = $('btn-daily'); const ok = left <= 0; b.classList.toggle('gold', ok); $('daily-t').textContent = ok ? 'RECOMPENSA DIÁRIA +100' : 'PRÓXIMA EM ' + fmtHM(left); }
 
+  // ---- perfil ----
+  renderProfile() {
+    const L = levelInfo(), S = SAVE.stats, ms = ensureMissions(), el = $('prof-body');
+    const mins = Math.floor((S.time || 0) / 60), tm = mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'min' : mins + ' min';
+    const cell = (v, t) => `<div><b>${v}</b><small>${t}</small></div>`;
+    const miss = ms.list.map((m, i) => {
+      const d = POOL.find((p) => p.id === m.id), done = m.prog >= m.g, pct = Math.min(100, (m.prog / m.g) * 100), shown = m.id === 'time' || m.id === 'dmg' ? Math.floor(m.prog) : Math.round(m.prog);
+      return `<div class="mis ${done ? 'done' : ''}"><div class="mt"><b>${d.txt(m.g)}</b><small>${m.claimed ? 'Resgatada' : shown + ' / ' + m.g + ' · ' + m.reward + ' moedas + 40 XP'}</small><div class="xpbar"><i style="width:${pct}%"></i></div></div>${m.claimed ? '' : `<button class="btn ${done ? 'primary' : ''}" data-claim="${i}" ${done ? '' : 'disabled'}>RESGATAR</button>`}</div>`;
+    }).join('');
+    const hist = (SAVE.history || []).slice(0, 8).map((h) => `<div><b class="${h.win ? 'w' : ''}">${h.win ? '★ 1º' : '#' + h.place}</b><span>${h.total} jogadores · ${h.kills} ${h.kills === 1 ? 'abate' : 'abates'}</span><small>${fmtTime(h.time)}</small></div>`).join('') || '<small style="color:var(--mut)">Nenhuma partida ainda. Jogue para registrar o histórico.</small>';
+    el.innerHTML = `<div class="pcol"><div class="pcard"><div class="lvl"><div class="big">NV ${L.lvl}</div><div style="flex:1"><small>${SAVE.name} · ${L.cur} / ${L.need} XP para o nível ${L.lvl + 1}</small><div class="xpbar"><i style="width:${(L.cur / L.need) * 100}%"></i></div></div></div></div>
+      <div class="pcard"><h4>ESTATÍSTICAS</h4><div class="sgrid">${cell(S.matches, 'PARTIDAS')}${cell(S.wins, 'VITÓRIAS')}${cell(S.kills, 'ABATES')}${cell(S.best ? '#' + S.best : '—', 'MELHOR POSIÇÃO')}${cell(S.dmg || 0, 'DANO TOTAL')}${cell(tm, 'TEMPO JOGADO')}</div></div></div>
+      <div class="pcol"><div class="pcard"><h4>MISSÕES DO DIA</h4>${miss}</div><div class="pcard"><h4>ÚLTIMAS PARTIDAS</h4><div class="hist">${hist}</div></div></div>`;
+    el.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', () => {
+      const r = claimMission(+b.dataset.claim); if (!r) return; Audio.play('buy'); this.toast(`+${r.coins} moedas · +${r.xp} XP` + (r.up ? ` · Nível ${r.lvl}!` : '')); this.coins(); this.renderProfile(); this.refreshMenu();
+    }));
+  }
+
   // ---- configurações ----
   renderSettings() {
     const S = SAVE.settings, el = $('set-panel'), app = this.app;
@@ -149,6 +175,7 @@ export class UI {
     $('res-badge').className = r.win ? '' : 'lose'; $('res-badge').textContent = r.win ? '★' : '#' + r.place;
     $('res-title').textContent = r.win ? 'VITÓRIA!' : 'ELIMINADO';
     $('res-sub').textContent = r.win ? 'Você é o último sobrevivente da Última Zona.' : `Você ficou em #${r.place} de ${r.total} jogadores.`;
+    $('r-xp').textContent = '+' + r.xp + ' XP'; $('r-lvl').textContent = r.up ? `NÍVEL ${r.lvl}! +${r.lvlCoins} moedas` : `Nível ${r.lvl}`;
     $('r-place').textContent = '#' + r.place; $('r-kills').textContent = r.kills; $('r-dmg').textContent = r.dmg; $('r-time').textContent = fmtTime(r.time); $('r-coins').textContent = '+' + r.coins;
   }
 }

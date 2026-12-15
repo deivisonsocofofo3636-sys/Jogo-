@@ -31,7 +31,7 @@ export const TEMPLATE = `
 
 <section id="s-menu" class="screen">
   <div class="top-row">
-    <div class="chip profile"><div class="avatar" id="avatar">J</div><div><b id="pname">Jogador</b><small id="pstats"></small></div></div>
+    <div class="chip profile" data-go="profile" role="button" tabindex="0"><div class="avatar" id="avatar">J</div><div><b id="pname">Jogador</b><small id="pstats"></small></div></div>
     <div class="grow"></div>
     <div class="chip coins"><span class="coin"></span><b id="coins">0</b></div>
     <button class="icon-btn" data-go="settings" aria-label="Configurações">${ICON.gear}</button>
@@ -45,7 +45,7 @@ export const TEMPLATE = `
       <button class="btn" data-go="settings">${ICON.gear}<span>CONFIGURAÇÕES</span></button>
     </nav>
   </div>
-  <div class="menu-foot"><span>v0.2 · Etapa 1</span><span id="foot-info">Partida solo · 10 bots · ilha de 2 km</span></div>
+  <div class="menu-foot"><span>v0.3 · Mega Atualização</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -66,6 +66,11 @@ export const TEMPLATE = `
     <div class="buy-bar"><div><b id="shop-name">—</b><small id="shop-sub"></small></div><button class="btn primary" id="btn-buy">COMPRAR</button></div>
   </div>
   <p class="hint">Toque em um item para visualizar</p>
+</section>
+
+<section id="s-profile" class="screen">
+  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>PERFIL</h2><div class="grow"></div><div class="chip coins"><span class="coin"></span><b class="coins-v">0</b></div></div>
+  <div class="prof" id="prof-body"></div>
 </section>
 
 <section id="s-settings" class="screen">
@@ -91,7 +96,7 @@ export const TEMPLATE = `
     <div class="g g-ground g-vehicle botcenter">
       <div id="vitals"><div class="bar hp"><i id="hpfill"></i><s id="arfill"></s><b id="hptxt">100</b></div><div class="bar en"><i id="enfill"></i></div></div>
       <div id="slots"><div class="slot" data-act="slot0" id="slot0"><small>1</small><b></b><em></em></div><div class="slot" data-act="slot1" id="slot1"><small>2</small><b></b><em></em></div>
-        <div class="cons" data-act="useBandage" id="c-bandage"><i>+</i><b>0</b></div><div class="cons" data-act="useMedkit" id="c-medkit"><i>✚</i><b>0</b></div><div class="cons" data-act="useEnergy" id="c-energy"><i>⚡</i><b>0</b></div></div>
+        <div class="cons" data-act="useBandage" id="c-bandage"><i>+</i><b>0</b></div><div class="cons" data-act="useMedkit" id="c-medkit"><i>✚</i><b>0</b></div><div class="cons" data-act="useEnergy" id="c-energy"><i>⚡</i><b>0</b></div><div class="cons" data-act="throwNade" id="c-grenade"><i>●</i><b>0</b></div></div>
       <div id="armor"><span id="vest"></span><span id="helm"></span></div>
     </div>
     <div class="g g-ground btns">
@@ -118,6 +123,7 @@ export const TEMPLATE = `
 <section id="s-result" class="screen"><div class="res-box"><div id="res-badge"></div><h2 id="res-title">—</h2><p id="res-sub"></p>
   <div class="res-stats"><div><b id="r-place">#1</b><small>POSIÇÃO</small></div><div><b id="r-kills">0</b><small>ABATES</small></div><div><b id="r-dmg">0</b><small>DANO</small></div><div><b id="r-time">0:00</b><small>TEMPO</small></div></div>
   <div class="res-coins"><span class="coin"></span><b id="r-coins">+0</b><small>moedas ganhas</small></div>
+  <div class="res-xp"><b id="r-xp">+0 XP</b><small id="r-lvl"></small></div>
   <div class="res-btns"><button class="btn primary" id="r-again"><span>JOGAR NOVAMENTE</span></button><button class="btn" id="r-menu"><span>MENU PRINCIPAL</span></button></div></div></section>
 
 <div id="confirm" class="overlay"><div class="ov-card pause-card"><h3 id="cf-t">Confirmar</h3><p id="cf-p"></p><div class="row"><button class="btn" id="cf-no">CANCELAR</button><button class="btn danger" id="cf-yes">CONFIRMAR</button></div></div></div>

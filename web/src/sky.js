@@ -14,6 +14,8 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+const GRAY_TOP = new THREE.Color('#6d7986'), GRAY_HOR = new THREE.Color('#b6bec7'), GRAY_FOG = new THREE.Color('#adb6bf');
+
 // Pontos-chave: t=0 tarde clara → t=1 pôr do sol
 const KEYS = [
   { sunEl: 58, sun: '#fff1d0', sunI: 2.5, top: '#2373e8', hor: '#9fd6ff', hemiS: '#a6d0ff', hemiG: '#8fa24e', hemiI: 1.4, fog: '#a4d3fa' },
@@ -38,9 +40,12 @@ export class Sky {
     scene.fog = new THREE.Fog(0xbcd5ea, 60, 900);
     this.sunDir = new THREE.Vector3();
     this.clouds = [];
-    this.az = az; this.t = -1;
+    this.az = az; this.t = -1; this.dim = 1; this.gray = 0;
     this.setTime(0);
   }
+
+  // clima: escurece e acinzenta o céu/iluminação
+  setWeather(w) { this.dim = w.dim; this.gray = w.gray; const t = this.t; this.t = -1; this.setTime(t < 0 ? 0 : t); }
 
   setShadows(size) {
     const on = size > 0;
@@ -66,12 +71,13 @@ export class Sky {
     const mix = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), k);
     const el = lerp(a.sunEl, b.sunEl, k) * Math.PI / 180, az = this.az;
     this.sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
-    this.sun.color.copy(mix(a.sun, b.sun)); this.sun.intensity = lerp(a.sunI, b.sunI, k);
-    this.hemi.color.copy(mix(a.hemiS, b.hemiS)); this.hemi.groundColor.copy(mix(a.hemiG, b.hemiG)); this.hemi.intensity = lerp(a.hemiI, b.hemiI, k);
+    const gr = this.gray, dim = this.dim;
+    this.sun.color.copy(mix(a.sun, b.sun)); this.sun.intensity = lerp(a.sunI, b.sunI, k) * dim;
+    this.hemi.color.copy(mix(a.hemiS, b.hemiS)); this.hemi.groundColor.copy(mix(a.hemiG, b.hemiG)); this.hemi.intensity = lerp(a.hemiI, b.hemiI, k) * (1 - (1 - dim) * 0.45);
     const u = this.dome.material.uniforms;
-    u.uTop.value.copy(mix(a.top, b.top)); u.uHorizon.value.copy(mix(a.hor, b.hor)); u.uGround.value.copy(mix(a.hor, b.hor)).multiplyScalar(0.55);
-    u.uSun.value.copy(mix(a.sun, b.sun)); u.uSunDir.value.copy(this.sunDir);
-    this.scene.fog.color.copy(mix(a.fog, b.fog));
+    u.uTop.value.copy(mix(a.top, b.top)).lerp(GRAY_TOP, gr); u.uHorizon.value.copy(mix(a.hor, b.hor)).lerp(GRAY_HOR, gr); u.uGround.value.copy(mix(a.hor, b.hor)).lerp(GRAY_HOR, gr).multiplyScalar(0.55);
+    u.uSun.value.copy(mix(a.sun, b.sun)).multiplyScalar(1 - gr); u.uSunDir.value.copy(this.sunDir);
+    this.scene.fog.color.copy(mix(a.fog, b.fog)).lerp(GRAY_FOG, gr);
     this.sunColor = this.sun.color;
   }
 

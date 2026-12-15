@@ -5,7 +5,7 @@ import { shoot } from './combat.js';
 import { tryPickup, useful } from './loot.js';
 import { angleDiff, clamp, TAU } from './util.js';
 
-const IDEAL = { pistol: 18, smg: 16, rifle: 30, shotgun: 7, sniper: 65 };
+const IDEAL = { pistol: 18, smg: 16, rifle: 30, shotgun: 7, sniper: 65, revolver: 22, dmr: 52, lmg: 30 };
 const R = Math.random;
 
 export class BotAI {
@@ -96,7 +96,7 @@ export class BotAI {
       let s = -it.d * 0.6;
       if (it.kind === 'weapon') s += b.weapons[0] || b.weapons[1] ? 20 + WEAPONS[it.id].rank * 4 : 120;
       else if (it.kind === 'ammo') { const w = b.weapon; s += w && WEAPONS[w.id].ammo === it.type ? 55 : 8; }
-      else if (it.kind === 'vest' || it.kind === 'helmet') s += 25 + it.lvl * 6; else s += b.hp < 80 ? 25 : 10;
+      else if (it.kind === 'vest' || it.kind === 'helmet') s += 25 + it.lvl * 6; else if (it.id === 'grenade') s += 22; else s += b.hp < 80 ? 25 : 10;
       if (s > bs) { bs = s; best = it; }
     }
     return best;
@@ -185,11 +185,19 @@ export class BotAI {
     if (this.react > 0 || this.burstPause > 0 || Math.abs(diff) > 0.14 || dist > d.range * 0.85) return;
     // linha de visão final
     const L = Math.hypot(dist, dy), tt = m.world.col.raycast(b.pos.x, ey, b.pos.z, dx / L, dy / L, dz / L, L); if (tt < L - 0.8) return;
+    if (this.tryNade(t, dx, dz, dist)) return;
     const err = (0.010 + dist * 0.00045) * (1.7 - this.skill);
     let ex = dx / L + (R() - 0.5) * 2 * err, ey2 = dy / L + (R() - 0.5) * 2 * err, ez = dz / L + (R() - 0.5) * 2 * err; const l2 = Math.hypot(ex, ey2, ez);
     if (shoot(m, b, b.pos.x, ey, b.pos.z, ex / l2, ey2 / l2, ez / l2, 0.6)) {
       this.burst++; if (d.auto ? this.burst > 3 + R() * 6 : this.burst > 0) { this.burst = 0; this.burstPause = d.auto ? 0.25 + R() * 0.5 : 0.1 + (1 - this.skill) * 0.5 + d.rof * 0.2; }
     }
+  }
+
+  tryNade(t, dx, dz, dist) {
+    const b = this.b; if (!b.items.grenade || b.nadeCd > 0 || dist < 13 || dist > 42 || R() > 0.08) return false;
+    const th = 0.6, v = Math.sqrt(17 * dist / Math.sin(2 * th)) * (0.95 + R() * 0.1), ya = Math.atan2(dx, dz) + (R() - 0.5) * 0.1, hx = Math.sin(ya), hz = Math.cos(ya);
+    this.m.grenades.throwFrom(b, b.pos.x, b.eyeY, b.pos.z, hx * Math.cos(th), Math.sin(th), hz * Math.cos(th), v);
+    b.items.grenade--; b.nadeCd = 6 + R() * 6; return true;
   }
 
   update(dt) { const b = this.b; if (b.state === 'ground') this.ground(dt); }

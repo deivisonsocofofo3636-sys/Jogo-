@@ -1,7 +1,7 @@
 // Entrada unificada: joystick e botões de toque (Android) + teclado/mouse (PC).
 import { SAVE } from './storage.js';
 
-const KEYMAP = { Space: 'jump', KeyC: 'crouch', KeyR: 'reload', KeyE: 'interact', KeyF: 'interact', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause', Digit1: 'slot0', Digit2: 'slot1', KeyQ: 'heal', KeyV: 'vehicle', KeyX: 'chute', };
+const KEYMAP = { Space: 'jump', KeyC: 'crouch', KeyR: 'reload', KeyE: 'interact', KeyF: 'interact', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause', Digit1: 'slot0', Digit2: 'slot1', KeyQ: 'heal', KeyV: 'vehicle', KeyX: 'chute', KeyG: 'throwNade' };
 
 export const Input = {
   enabled: false,

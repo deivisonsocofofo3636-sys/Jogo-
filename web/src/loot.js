@@ -5,7 +5,7 @@ import { Audio } from './audio.js';
 import { variantKey, itemGeo, itemScale } from './items3d.js';
 
 const CAP = 1300, CELL = 16;
-const WLIST = { 0: ['viper', 'zumbido'], 1: ['aurora', 'trovao'], 2: ['falcao'] };
+const WLIST = { 0: ['viper', 'zumbido', 'pioneiro'], 1: ['aurora', 'trovao', 'corvo'], 2: ['falcao', 'ceifador'] };
 
 export function itemName(it) {
   if (it.kind === 'weapon') return WEAPONS[it.id].name;
@@ -31,8 +31,9 @@ export function rollItem(r, tier) {
   if (x < 0.66) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'vest', lvl: l }; }
   if (x < 0.75) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'helmet', lvl: l }; }
   const t = r();
-  if (t < 0.55) return { kind: 'cons', id: 'bandage', n: 3 };
-  if (t < 0.72) return { kind: 'cons', id: 'medkit', n: 1 };
+  if (t < 0.4) return { kind: 'cons', id: 'bandage', n: 3 };
+  if (t < 0.54) return { kind: 'cons', id: 'medkit', n: 1 };
+  if (t < 0.76) return { kind: 'cons', id: 'grenade', n: 2 };
   return { kind: 'cons', id: 'energy', n: 1 };
 }
 
@@ -98,10 +99,10 @@ export class LootManager {
   }
 
   // gera o loot inicial
-  populate(r) {
+  populate(r, boost = 0) {
     this.clear();
     for (const p of this.world.lootPoints) {
-      const n = p.bld ? (r() < 0.55 ? 2 : 1) : r() < 0.7 ? 1 : 0;
+      const n = (p.bld ? (r() < 0.55 ? 2 : 1) : r() < 0.7 ? 1 : 0) + (r() < boost ? 1 : 0);
       for (let k = 0; k < n; k++) { const it = this.spawn(rollItem(r, Math.min(1, p.tier)), p.x + (r() - 0.5) * 1.8, p.z + (r() - 0.5) * 1.8); if (it) it.bld = p.bld; }
     }
   }

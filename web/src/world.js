@@ -5,6 +5,7 @@ import { Terrain, SETTLEMENTS, forestDensity } from './terrain.js';
 import { Colliders } from './colliders.js';
 import { buildSettlement } from './settlements.js';
 import { buildVegetation } from './vegetation.js';
+import { buildProps } from './props.js';
 import { textures, labelTexture } from './textures.js';
 import { mulberry32, clamp, smoothstep } from './util.js';
 
@@ -47,6 +48,7 @@ export class World {
     progress(0.65, 'Plantando florestas'); await nextFrame();
     this.veg = buildVegetation(this.group, this.terrain, this.col, this.roadHash, 777);
     progress(0.82, 'Posicionando loot e veículos'); await nextFrame();
+    this.group.add(buildProps(this, plMat));
     this.makeLootPoints(); this.makeVehicleSpots();
     this.labels = new THREE.Group();
     for (const s of SETTLEMENTS) {
@@ -127,11 +129,11 @@ export class World {
   makeVehicleSpots() {
     const r = mulberry32(4242); this.vehicleSpots = [];
     const cand = this.roads.filter((rd) => rd.group === 'c' || rd.group === 'h');
-    for (let tries = 0; tries < 200 && this.vehicleSpots.length < 14; tries++) {
+    for (let tries = 0; tries < 200 && this.vehicleSpots.length < 18; tries++) {
       const rd = cand[Math.floor(r() * cand.length)], i = Math.floor(r() * (rd.pts.length - 1)), a = rd.pts[i], b = rd.pts[i + 1], t = r();
       const x = a[0] + (b[0] - a[0]) * t + 3.2, z = a[1] + (b[1] - a[1]) * t, h = this.terrain.getHeight(x, z);
       if (h < 1.5 || this.col.blocked(x, z, 2.6, h, 2) || this.vehicleSpots.some((v) => Math.hypot(v.x - x, v.z - z) < 90)) continue;
-      this.vehicleSpots.push({ x, z, yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), kind: r() < 0.55 ? 'jeep' : 'buggy' });
+      this.vehicleSpots.push({ x, z, yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), kind: (() => { const q = r(); return q < 0.4 ? 'jeep' : q < 0.7 ? 'buggy' : 'moto'; })() });
     }
   }
 

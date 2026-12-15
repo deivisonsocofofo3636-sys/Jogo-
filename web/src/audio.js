@@ -1,7 +1,7 @@
 // Áudio 100% sintetizado (WebAudio): sem arquivos, funciona offline. Só inicia após um toque do usuário.
 import { SAVE } from './storage.js';
 
-let ctx = null, master = null, musicG = null, noiseBuf = null, engine = null, musicTimer = null, musicOn = false, windG = null;
+let ctx = null, master = null, musicG = null, noiseBuf = null, engine = null, musicTimer = null, musicOn = false, windG = null, rainG = null;
 
 function ensure() {
   if (ctx) return true;
@@ -37,6 +37,12 @@ const SND = {
   rifle: (v) => { noise(0.2, 0.6 * v, 2600, 260, 'bandpass', 0.7); tone(120, 0.14, 0.4 * v, 'sine', 45); },
   shotgun: (v) => { noise(0.32, 0.8 * v, 1900, 150, 'lowpass', 0.7); tone(90, 0.22, 0.5 * v, 'sine', 35); },
   sniper: (v) => { noise(0.55, 0.9 * v, 2200, 90, 'lowpass', 0.6); tone(70, 0.4, 0.6 * v, 'sine', 28); },
+  revolver: (v) => { noise(0.24, 0.65 * v, 3000, 280, 'bandpass', 0.7); tone(130, 0.18, 0.45 * v, 'sine', 48); },
+  dmr: (v) => { noise(0.3, 0.72 * v, 2400, 200, 'bandpass', 0.7); tone(95, 0.22, 0.48 * v, 'sine', 38); },
+  lmg: (v) => { noise(0.12, 0.5 * v, 2800, 350, 'bandpass', 0.8); tone(105, 0.1, 0.36 * v, 'sine', 50); },
+  boom: (v) => { noise(1.0, 1.0 * v, 1100, 50, 'lowpass', 0.6); tone(62, 0.7, 0.8 * v, 'sine', 22); noise(0.25, 0.5 * v, 3500, 600, 'bandpass', 0.8); },
+  throw: () => noise(0.16, 0.18, 700, 220, 'lowpass'),
+  bounce: (v) => tone(900, 0.05, 0.05 * v, 'square', 500),
   hit: () => tone(1400, 0.06, 0.12, 'square', 1000),
   head: () => { tone(1900, 0.07, 0.14, 'square', 1500); tone(2400, 0.06, 0.08, 'square'); },
   kill: () => { tone(880, 0.12, 0.14, 'square'); tone(1320, 0.2, 0.14, 'square', null, 0.1); },
@@ -86,6 +92,11 @@ export const Audio = {
     if (!ensure() || ctx.state !== 'running') return;
     if (!windG) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; windG = ctx.createGain(); windG.gain.value = 0; s.connect(f); f.connect(windG); windG.connect(master); s.start(); }
     windG.gain.setTargetAtTime(Math.min(0.35, level * 0.35), ctx.currentTime, 0.2);
+  },
+  rain(level) {
+    if (!ensure() || ctx.state !== 'running') return;
+    if (!rainG) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2200; rainG = ctx.createGain(); rainG.gain.value = 0; s.connect(f); f.connect(rainG); rainG.connect(master); s.start(); }
+    rainG.gain.setTargetAtTime(Math.min(0.12, level * 0.12), ctx.currentTime, 0.4);
   },
   engine(on, speed01) {
     if (!ensure() || ctx.state !== 'running') return;

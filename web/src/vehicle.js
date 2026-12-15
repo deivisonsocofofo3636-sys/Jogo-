@@ -19,7 +19,7 @@ export class Vehicle {
     const h = this.world.height.bind(this.world), fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw), L = this.T.halfL * 0.8, W = this.T.halfW * 0.8;
     const hf = h(this.pos.x + fx * L, this.pos.z + fz * L), hb = h(this.pos.x - fx * L, this.pos.z - fz * L), hl = h(this.pos.x - rx * W, this.pos.z - rz * W), hr = h(this.pos.x + rx * W, this.pos.z + rz * W);
     const tp = Math.atan2(hf - hb, L * 2), tr = Math.atan2(hr - hl, W * 2);
-    this.pitch = lerp(this.pitch, tp, 0.25); this.roll = lerp(this.roll, tr, 0.25);
+    this.pitch = lerp(this.pitch, tp, 0.25); const lean = this.T.lean ? -this.steer * clamp(Math.abs(this.speed) / 18, 0, 1) * 0.5 : 0; this.roll = lerp(this.roll, tr + lean, 0.25);
     this.pos.y = lerp(this.pos.y, (hf + hb + hl + hr) / 4, 0.5);
     this.mesh.position.copy(this.pos); _e.set(this.pitch, this.yaw, this.roll, 'YXZ'); this.mesh.quaternion.setFromEuler(_e);
     for (const w of this.mesh.userData.wheels) { w.w.rotation.x = this.wheelRot; w.piv.rotation.y = w.front ? -this.steer * 0.45 : 0; }
@@ -44,9 +44,9 @@ export class Vehicle {
     if (hNew < -0.5 || this.world.terrain.slope(nx, nz) > 1.15) { this.speed *= -0.25; nx = ox; nz = oz; }
     // colisão: 3 círculos ao longo do comprimento
     let pushed = 0;
-    for (const off of [-1.2, 0, 1.4]) {
+    for (const off of (T.offs || [-1.2, 0, 1.4])) {
       _p.x = nx + fx * off; _p.z = nz + fz * off;
-      const bx = _p.x, bz = _p.z; this.world.col.resolve(_p, 1.0, this.pos.y, 1.6);
+      const bx = _p.x, bz = _p.z; this.world.col.resolve(_p, T.rad || 1.0, this.pos.y, 1.6);
       const dx = _p.x - bx, dz = _p.z - bz; pushed += Math.hypot(dx, dz); nx += dx; nz += dz;
     }
     if (pushed > 0.04) { if (Math.abs(this.speed) > 7 && this.hitCd <= 0 && this.driver) { this.crash = Math.abs(this.speed); this.hitCd = 0.5; } this.speed *= 0.5; }

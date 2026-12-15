@@ -85,6 +85,7 @@ export function buildChute(idx) {
 export const VEHICLE_TYPES = {
   jeep:  { name: 'Jipe',  max: 27, acc: 15, turn: 1.9, hp: 400, halfW: 1.0, halfL: 2.0, wheelR: 0.46, colors: ['#5b6b3d', '#9a8a5a', '#8a2b2b', '#2f4f73', '#cfcfc6'] },
   buggy: { name: 'Buggy', max: 33, acc: 20, turn: 2.3, hp: 280, halfW: 0.95, halfL: 1.6, wheelR: 0.5, colors: ['#e07a1f', '#d8c22b', '#2aa6b5', '#b33a8a'] },
+  moto:  { name: 'Moto',  max: 38, acc: 26, turn: 2.9, hp: 160, halfW: 0.45, halfL: 1.1, wheelR: 0.36, wheelW: 0.16, rad: 0.55, offs: [-0.8, 0, 0.9], lean: true, colors: ['#e0342f', '#2f6fe0', '#ffc21a', '#2fb85a', '#f2f2ee'] },
 };
 
 export function buildVehicle(kind, color) {
@@ -97,6 +98,12 @@ export function buildVehicle(kind, color) {
       box(0.1, 0.8, 0.1, dark, -0.85, 1.4, 1.15), box(0.1, 0.8, 0.1, dark, 0.85, 1.4, 1.15), box(1.95, 0.18, 0.3, '#2a2a2c', 0, 0.55, -2.05), box(1.9, 0.12, 0.25, '#2a2a2c', 0, 0.55, 2.0));
     glass.push(box(1.62, 0.62, 0.06, '#23384a', 0, 1.6, -0.5, -0.25, 0, 0), box(0.06, 0.55, 1.2, '#23384a', 0.91, 1.55, 0.45), box(0.06, 0.55, 1.2, '#23384a', -0.91, 1.55, 0.45));
     lights.push(box(0.3, 0.2, 0.08, '#fff2b0', -0.65, 1.0, -1.97), box(0.3, 0.2, 0.08, '#fff2b0', 0.65, 1.0, -1.97));
+  } else if (kind === 'moto') {
+    body.push(box(0.3, 0.35, 0.7, '#2b2e33', 0, 0.55, 0.05), box(0.34, 0.28, 0.5, color, 0, 0.88, -0.2), box(0.3, 0.12, 0.7, '#1b1c1f', 0, 0.8, 0.5), box(0.26, 0.06, 0.45, color, 0, 0.74, 1.0),
+      box(0.08, 0.72, 0.08, '#aeb4bc', 0.13, 0.55, -0.82, -0.3, 0, 0), box(0.08, 0.72, 0.08, '#aeb4bc', -0.13, 0.55, -0.82, -0.3, 0, 0), box(0.8, 0.06, 0.06, '#222', 0, 1.05, -0.72),
+      box(0.12, 0.08, 0.12, '#111', 0.4, 1.05, -0.72), box(0.12, 0.08, 0.12, '#111', -0.4, 1.05, -0.72), box(0.22, 0.05, 0.4, color, 0, 0.78, -0.95), box(0.2, 0.2, 0.1, '#3a3e46', 0, 0.95, -0.93),
+      cyl(0.05, 0.06, 0.8, 8, '#8d96a3', 0.22, 0.38, 0.65, Math.PI / 2, 0, 0), box(0.2, 0.22, 0.3, '#3a3e46', 0, 0.35, -0.1));
+    lights.push(box(0.16, 0.14, 0.06, '#fff2b0', 0, 0.97, -1.0), box(0.14, 0.06, 0.04, '#e0342f', 0, 0.75, 1.26));
   } else {
     body.push(box(1.4, 0.3, 3.0, color, 0, 0.7, 0.1), box(1.2, 0.35, 1.0, color, 0, 0.95, -1.0), box(0.9, 0.3, 0.8, '#222', 0, 0.95, 0.9),
       box(0.08, 1.0, 0.08, dark, -0.7, 1.3, -0.1), box(0.08, 1.0, 0.08, dark, 0.7, 1.3, -0.1), box(0.08, 1.0, 0.08, dark, -0.7, 1.3, 1.1), box(0.08, 1.0, 0.08, dark, 0.7, 1.3, 1.1),
@@ -106,12 +113,15 @@ export function buildVehicle(kind, color) {
   const bm = vcMesh(body); g.add(bm);
   if (glass.length) { const gm = new THREE.Mesh(merge(glass), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 })); g.add(gm); }
   const lm = new THREE.Mesh(merge(lights), new THREE.MeshBasicMaterial({ vertexColors: true })); g.add(lm);
-  const wg = merge([part(new THREE.CylinderGeometry(T.wheelR, T.wheelR, 0.38, 14), '#17181a', 0, 0, 0, 0, 0, Math.PI / 2),
-    part(new THREE.CylinderGeometry(T.wheelR * 0.55, T.wheelR * 0.55, 0.4, 8), '#8a8d92', 0, 0, 0, 0, 0, Math.PI / 2)]);
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const piv = new THREE.Group(); piv.position.set(sx * (T.halfW - 0.1), T.wheelR, sz * (T.halfL - 0.7));
+  const ww = T.wheelW || 0.38;
+  const wg = merge([part(new THREE.CylinderGeometry(T.wheelR, T.wheelR, ww, 14), '#17181a', 0, 0, 0, 0, 0, Math.PI / 2),
+    part(new THREE.CylinderGeometry(T.wheelR * 0.55, T.wheelR * 0.55, ww + 0.02, 8), '#8a8d92', 0, 0, 0, 0, 0, Math.PI / 2)]);
+  const slots = kind === 'moto' ? [[0, -0.9, -1], [0, 0.95, 1]] : [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  for (const sl of slots) {
+    const sx = sl[0], sz = kind === 'moto' ? sl[2] : sl[1], piv = new THREE.Group();
+    if (kind === 'moto') piv.position.set(0, T.wheelR, sl[1]); else piv.position.set(sx * (T.halfW - 0.1), T.wheelR, sz * (T.halfL - 0.7));
     const w = new THREE.Mesh(wg, vcMat()); w.castShadow = true; piv.add(w); g.add(piv); wheels.push({ piv, w, front: sz < 0 });
   }
-  g.userData = { wheels, seat: new THREE.Vector3(-0.42, kind === 'jeep' ? 0.95 : 0.85, kind === 'jeep' ? 0.35 : 0.2), kind };
+  g.userData = { wheels, seat: kind === 'moto' ? new THREE.Vector3(0, 0.98, 0.5) : new THREE.Vector3(-0.42, kind === 'jeep' ? 0.95 : 0.85, kind === 'jeep' ? 0.35 : 0.2), kind };
   return g;
 }

@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 export class Hud {
   constructor() {
     this.root = $('hud'); this.el = {}; this.mode = 'plane'; this.match = null; this.overlay = null; this.miniT = 0; this.bannerT = 0; this.fpsAcc = 0; this.fpsN = 0; this.mapOpen = false;
-    for (const id of ['mini', 'zoneinfo', 'zonetxt', 'alive', 'kills', 'feed', 'banner', 'hpfill', 'arfill', 'hptxt', 'enfill', 'slot0', 'slot1', 'c-bandage', 'c-medkit', 'c-energy', 'armor', 'prompt', 'hitm', 'dmg', 'zonev', 'scopev', 'dmgdir', 'kmh', 'alt', 'spd', 'mkd', 'fps', 'bigmap', 'bag-body', 'pl-sub', 'ov-map', 'ov-bag', 'ov-pause', 'map-help']) this.el[id] = $(id);
+    for (const id of ['mini', 'zoneinfo', 'zonetxt', 'alive', 'kills', 'feed', 'banner', 'hpfill', 'arfill', 'hptxt', 'enfill', 'slot0', 'slot1', 'c-bandage', 'c-medkit', 'c-energy', 'c-grenade', 'armor', 'prompt', 'hitm', 'dmg', 'zonev', 'scopev', 'dmgdir', 'kmh', 'alt', 'spd', 'mkd', 'fps', 'bigmap', 'bag-body', 'pl-sub', 'ov-map', 'ov-bag', 'ov-pause', 'map-help']) this.el[id] = $(id);
     this.mctx = this.el.mini.getContext('2d'); this.bctx = this.el.bigmap.getContext('2d');
     const bm = this.el.bigmap;
     bm.addEventListener('pointerdown', (e) => {
@@ -99,7 +99,7 @@ export class Hud {
     }).join('');
     const arm = `<div class="bi"><i class="dot" style="background:#7fb2e0"></i><div class="grow"><b>${p.vest ? ARMOR.vest[p.vest].name : 'Sem colete'}</b><small>${p.vest ? 'Durabilidade ' + Math.round(p.vestDur) : 'Absorve dano'}</small></div></div><div class="bi"><i class="dot" style="background:#8fa58a"></i><div class="grow"><b>${p.helmet ? ARMOR.helmet[p.helmet].name : 'Sem capacete'}</b><small>${p.helmet ? '-' + Math.round(ARMOR.helmet[p.helmet].red * 100) + '% dano na cabeça' : 'Protege a cabeça'}</small></div></div>`;
     const ammo = Object.keys(AMMO).map((t) => `<div class="bi"><i class="dot" style="background:${AMMO[t].color}"></i><div class="grow"><b>${AMMO[t].name}</b><small>${p.ammo[t]} / ${AMMO[t].max}</small></div></div>`).join('');
-    const cons = Object.keys(CONSUMABLES).map((t) => `<div class="bi"><i class="dot" style="background:${CONSUMABLES[t].color}"></i><div class="grow"><b>${CONSUMABLES[t].name} ×${p.items[t]}</b><small>${t === 'energy' ? 'Energia total + regeneração' : '+' + CONSUMABLES[t].heal + ' vida (máx ' + CONSUMABLES[t].cap + ')'}</small></div><button class="btn primary" data-bag="use" data-i="${t}" ${p.items[t] ? '' : 'disabled'}>USAR</button></div>`).join('');
+    const cons = Object.keys(CONSUMABLES).map((t) => `<div class="bi"><i class="dot" style="background:${CONSUMABLES[t].color}"></i><div class="grow"><b>${CONSUMABLES[t].name} ×${p.items[t]}</b><small>${t === 'energy' ? 'Energia total + regeneração' : t === 'grenade' ? 'Explode em 2,5 s · dano em área' : '+' + CONSUMABLES[t].heal + ' vida (máx ' + CONSUMABLES[t].cap + ')'}</small></div><button class="btn primary" data-bag="use" data-i="${t}" ${p.items[t] ? '' : 'disabled'}>${t === 'grenade' ? 'JOGAR' : 'USAR'}</button></div>`).join('');
     body.innerHTML = `<div class="bag-grid"><div class="bag-col"><h4>ARMAS</h4>${wcol}<h4>EQUIPAMENTO</h4>${arm}</div><div class="bag-col"><h4>MUNIÇÃO</h4>${ammo}</div><div class="bag-col"><h4>CONSUMÍVEIS</h4>${cons}</div></div>`;
     body.querySelectorAll('[data-bag]').forEach((b) => b.addEventListener('click', () => this.bagAction(b.dataset.bag, b.dataset.i)));
   }
@@ -107,6 +107,7 @@ export class Hud {
     const m = this.match, p = m.player; Audio.play('click');
     if (act === 'equip') p.switchTo(+i);
     else if (act === 'drop') { const w = p.weapons[+i]; if (w) { m.loot.spawn({ kind: 'weapon', id: w.id }, p.pos.x + Math.sin(p.yaw) * -1.2, p.pos.z + Math.cos(p.yaw) * -1.2, p.pos.y); p.weapons[+i] = null; if (p.cur === +i) p.cur = p.weapons[1 - +i] ? 1 - +i : 0; p.syncVisual(); } }
+    else if (act === 'use' && i === 'grenade') { this.closeOverlays(); m.pc.throwGrenade(); return; }
     else if (act === 'use') { if (p.startUse(i)) { this.closeOverlays(); return; } this.toast('Não é possível usar agora'); }
     this.renderBag();
   }
@@ -123,7 +124,7 @@ export class Hud {
       const s = E['slot' + i], w = p.weapons[i], d = w && WEAPONS[w.id]; s.classList.toggle('sel', i === p.cur); s.classList.toggle('empty', !w);
       s.children[1].textContent = w ? d.name : 'Vazio'; s.children[2].textContent = w ? (i === p.cur && p.reloadT > 0 ? 'RECARREGANDO' : `${w.mag} / ${p.ammo[d.ammo]}`) : '—';
     }
-    for (const t of ['bandage', 'medkit', 'energy']) { const e = E['c-' + t]; e.children[1].textContent = p.items[t]; e.classList.toggle('off', !p.items[t]); }
+    for (const t of ['bandage', 'medkit', 'energy', 'grenade']) { const e = E['c-' + t]; e.children[1].textContent = p.items[t]; e.classList.toggle('off', !p.items[t]); }
     const vest = p.vest ? ARMOR.vest[p.vest].name : '', helm = p.helmet ? ARMOR.helmet[p.helmet].name : '';
     E.armor.textContent = p.useT > 0 ? `Usando ${CONSUMABLES[p.useItem].name}… ${p.useT.toFixed(1)}s` : [vest, helm].filter(Boolean).join(' · ');
     // prompt

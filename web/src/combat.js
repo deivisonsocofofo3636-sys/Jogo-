@@ -4,7 +4,7 @@ import { WEAPONS } from './config.js';
 import { Audio } from './audio.js';
 import { rayCyl } from './util.js';
 
-const NOISE = { pistol: 70, smg: 90, rifle: 130, shotgun: 120, sniper: 170 };
+const NOISE = { pistol: 70, smg: 90, rifle: 130, shotgun: 120, sniper: 170, revolver: 110, dmr: 150, lmg: 140 };
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _mz = new THREE.Vector3(), _end = new THREE.Vector3();
 
 function raySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
@@ -74,6 +74,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
 
 export function updateWeaponTimers(a, dt) {
   if (a.fireCd > 0) a.fireCd -= dt;
+  if (a.nadeCd > 0) a.nadeCd -= dt;
   if (a.recoil > 0) a.recoil = Math.max(0, a.recoil - dt * 9);
   if (a.reloadT > 0) { a.reloadT -= dt; if (a.reloadT <= 0) { a.reloadT = 0; a.finishReload(); } }
   if (a.useT > 0) { a.useT -= dt; if (a.useT <= 0) { a.finishUse(); if (a.isPlayer) Audio.play('heal'); } }

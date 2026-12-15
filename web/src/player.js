@@ -6,16 +6,17 @@ import { stepGround, stepAir, openChute, land, SPEED } from './movement.js';
 import { shoot } from './combat.js';
 import { tryPickup, useful } from './loot.js';
 import { WEAPONS } from './config.js';
+import { VEHICLE_TYPES } from './vehicles3d.js';
 import { Audio } from './audio.js';
 import { clamp, lerp } from './util.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
-const KICK = { pistol: 0.012, smg: 0.006, rifle: 0.009, shotgun: 0.05, sniper: 0.075 };
+const KICK = { pistol: 0.012, smg: 0.006, rifle: 0.009, shotgun: 0.05, sniper: 0.075, revolver: 0.032, dmr: 0.04, lmg: 0.0075 };
 
 export class PlayerController {
   constructor(m) {
     this.m = m; this.camYaw = m.plane.yaw; this.camPitch = 0; this.kickAcc = 0; this.fov = 70; this.prevFire = false; this.view = 'in'; this.killer = null;
-    this.prompt = null; this.near = null; this.nearVeh = null; this.autoT = 0; this.lastLook = 0; this.scoped = false; this.deadSpin = 0; this.cabinYaw = 0; this.cabinPitch = 0;
+    this.prompt = null; this.near = null; this.nearVeh = null; this.autoT = 0; this.lastLook = 0; this.scoped = false; this.deadSpin = 0; this.shake = 0; this.cabinYaw = 0; this.cabinPitch = 0;
   }
 
   kick(d) { const k = KICK[d.snd] || 0.01; this.kickAcc += k; this.camPitch += k; this.camYaw += (Math.random() - 0.5) * k * 0.7; }
@@ -70,6 +71,7 @@ export class PlayerController {
     if (I.pressed('slot0')) p.switchTo(0); if (I.pressed('slot1')) p.switchTo(1);
     if (I.pressed('reload') && p.startReload()) Audio.play('reload');
     if (I.pressed('heal')) { if (p.hp < 50 && p.items.medkit) p.startUse('medkit'); else if (p.items.bandage && p.startUse('bandage')) { /* ok */ } else if (p.items.medkit) p.startUse('medkit'); }
+    if (I.pressed('throwNade')) this.throwGrenade();
     for (const [act, id] of [['useBandage', 'bandage'], ['useMedkit', 'medkit'], ['useEnergy', 'energy']]) if (I.pressed(act) && !p.startUse(id)) m.hud.toast(p.items[id] ? 'Não é necessário agora' : 'Você não tem este item');
     // disparo
     const d = wd, fire = I.held.fire && p.weapon && p.useT <= 0;
@@ -81,8 +83,18 @@ export class PlayerController {
     for (const it of list) if (useful(p, it) && (!best || it.d < best.d)) best = it;
     this.near = best;
     if (this.autoT <= 0) { this.autoT = 0.15; for (const it of list) if (it.d < 1.4 && it.kind !== 'weapon' && useful(p, it)) tryPickup(p, it, m.loot, true); else if (it.d < 1.4 && it.kind === 'weapon' && (!p.weapons[0] || !p.weapons[1])) tryPickup(p, it, m.loot, true); }
-    this.prompt = this.nearVeh ? { text: 'Dirigir ' + (this.nearVeh.kind === 'jeep' ? 'Jipe' : 'Buggy'), kind: 'veh' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color } : null;
+    this.prompt = this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color } : null;
     if (I.pressed('interact') || I.pressed('vehicle')) { if (this.nearVeh) { m.enterVehicle(p, this.nearVeh); Audio.play('click'); } else if (best) tryPickup(p, best, m.loot, false); }
+  }
+
+  throwGrenade() {
+    const m = this.m, p = m.player;
+    if (p.state !== 'ground') return false;
+    if (!p.items.grenade) { m.hud.toast('Você não tem granadas'); return false; }
+    if (p.nadeCd > 0 || p.useT > 0) return false;
+    const yaw = this.camYaw, pt = this.camPitch + 0.3, cp = Math.cos(pt);
+    m.grenades.throwFrom(p, p.pos.x - Math.sin(yaw) * 0.5, p.pos.y + (p.crouch ? 1.2 : 1.65), p.pos.z - Math.cos(yaw) * 0.5, -Math.sin(yaw) * cp, Math.sin(pt), -Math.cos(yaw) * cp, 25);
+    p.items.grenade--; p.nadeCd = 0.9; p.recoil = 0.8; p.reloadT = 0; return true;
   }
 
   fire() {
@@ -136,6 +148,7 @@ export class PlayerController {
       cam.rotation.set(pitch, yaw, 0);
       if (p.state === 'ground' && p.alive) { p.char.root.visible = dist > 0.9; }
     }
+    if (this.shake > 0) { cam.rotation.x += (Math.random() - 0.5) * 0.05 * this.shake; cam.rotation.y += (Math.random() - 0.5) * 0.05 * this.shake; this.shake = Math.max(0, this.shake - dt * 1.6); }
     if (Math.abs(cam.fov - fovT) > 0.05) { cam.fov += (fovT - cam.fov) * Math.min(1, dt * 7); cam.updateProjectionMatrix(); }
   }
 }

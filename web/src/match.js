@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { BotAI } from './bots.js';
 import { Vehicle } from './vehicle.js';
+import { Grenades } from './grenade.js';
+import { Weather, WEATHERS, rollWeather } from './weather.js';
 import { buildPlane, PLANE_SEATS } from './vehicles3d.js';
 import { CHARACTERS, OUTFITS, CHUTES, BOT_NAMES, WEAPONS, AMMO, MAP } from './config.js';
 import { SAVE, save } from './storage.js';
@@ -11,6 +13,7 @@ import { stepAir, land } from './movement.js';
 import { updateWeaponTimers } from './combat.js';
 import { rollItem } from './loot.js';
 import { Audio } from './audio.js';
+import { recordMatch } from './progress.js';
 import { mulberry32, TAU, clamp } from './util.js';
 
 const _v = new THREE.Vector3();
@@ -31,8 +34,8 @@ export class Match {
     this.player = new Actor(0, SAVE.name || 'Jogador', true, SAVE.char, SAVE.outfit, SAVE.chute); this.actors.push(this.player);
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < this.botCount; i++) {
-      const b = new Actor(i + 1, names[i % names.length], false, Math.floor(Math.random() * CHARACTERS.length), Math.floor(Math.random() * OUTFITS.length), Math.floor(Math.random() * CHUTES.length));
-      b.ai = new BotAI(b, this, 0.5 + Math.random() * 0.4); this.bots.push(b); this.actors.push(b);
+      const b = new Actor(i + 1, names[i % names.length] + (i >= names.length ? Math.floor(i / names.length) + 1 : ''), false, Math.floor(Math.random() * CHARACTERS.length), Math.floor(Math.random() * OUTFITS.length), Math.floor(Math.random() * CHUTES.length));
+      b.ai = new BotAI(b, this, 0.5 + Math.random() * 0.4); b.ai.acc = Math.random() * 0.1; this.bots.push(b); this.actors.push(b);
     }
     // avião
     const ang = Math.random() * TAU, dx = Math.cos(ang), dz = Math.sin(ang), lat = (Math.random() - 0.5) * 420, L = 1100;
@@ -41,7 +44,7 @@ export class Match {
     this.planePos = this.plane.p0.clone(); this.plane.mesh.position.copy(this.planePos);
     const left = [0, 1, 2, 3, 4, 5].map((i) => i * 2), right = [0, 1, 2, 3, 4, 5].map((i) => i * 2 + 1);
     const seats = [left[3], ...left.filter((i) => i !== left[3]), ...right].map((i) => PLANE_SEATS[i]);
-    this.actors.forEach((a, i) => { const s = seats[i % seats.length]; a.seat = s; a.state = 'plane'; a.root.position.set(s.x * 1.16, 0.02, s.z); a.char.root.rotation.y = s.yaw; this.plane.mesh.add(a.root); });
+    this.actors.forEach((a, i) => { const s = seats[i % seats.length]; a.seat = s; a.state = 'plane'; a.root.position.set(s.x * 1.16, 0.02, s.z); a.char.root.rotation.y = s.yaw; a.root.visible = i < seats.length; this.plane.mesh.add(a.root); });
     // metas de pouso dos bots
     const pois = W.settlements.map((s) => ({ s: s.def, w: { city: 3, port: 2, town: 2, village: 1 }[s.def.type] }));
     for (const b of this.bots) {
@@ -50,14 +53,15 @@ export class Match {
       const a = rnd() * TAU, r = c.s.r * 0.55 * Math.sqrt(rnd()); b.ai.landTarget = { x: c.s.x + Math.cos(a) * r, z: c.s.z + Math.sin(a) * r };
     }
     // mundo da partida
-    this.loot.populate(rnd); this.zone.reset(); this.zone.setVisible(true);
+    this.loot.populate(rnd, this.botCount >= 49 ? 0.9 : this.botCount >= 24 ? 0.45 : 0); this.zone.reset(); this.zone.setVisible(true);
     this.zone.onPhase = (ph, st) => { if (st === 'wait' && ph > 0) this.hud.banner('A ZONA SEGURA MUDOU', 'Corra para o novo círculo', 3200); if (st === 'shrink') this.hud.banner('ZONA FECHANDO', 'Fique dentro do círculo azul', 2600); };
     for (const sp of W.vehicleSpots) this.vehicles.push(new Vehicle(this.scene, sp.kind, sp.x, sp.z, sp.yaw, W));
-    this.pc = new PlayerController(this);
+    this.grenades = new Grenades(this); this.pc = new PlayerController(this);
     this.app.world.labels.visible = true;
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
     this.sky.setTime(0);
-    this.hud.setMode('plane'); this.hud.banner('PREPARE-SE', 'Marque o local de pouso no mapa e salte quando quiser', 4200);
+    this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(rollWeather(), this.sky); this.wx = this.weather.kind;
+    this.hud.setMode('plane'); this.hud.banner('PREPARE-SE', (this.wx.id === 'clear' ? '' : 'Clima: ' + this.wx.name.toLowerCase() + ' · ') + 'marque o local de pouso no mapa e salte quando quiser', 4200);
   }
 
   setMarker(x, z) { this.marker = x == null ? null : { x, z }; if (this.marker) { this.beam.visible = true; this.beam.position.set(x, this.world.height(x, z) + 340, z); } else this.beam.visible = false; }
@@ -69,7 +73,7 @@ export class Match {
     if (a.state !== 'plane') return;
     this.plane.mesh.updateMatrixWorld(); _v.set(-2.1, 0.4, 1.0); this.plane.mesh.localToWorld(_v);
     a.pos.copy(_v); a.vel.copy(this.plane.dir).multiplyScalar(30); a.vel.y = -4; a.yaw = this.plane.yaw; a.state = 'fall'; a.onGround = false;
-    this.scene.add(a.root); a.char.setWeapon(a.weapon ? a.weapon.id : null);
+    this.scene.add(a.root); a.root.visible = true; a._far = false; a.char.setWeapon(a.weapon ? a.weapon.id : null);
     if (a.isPlayer) { this.pc.camYaw = a.yaw; this.pc.camPitch = -0.35; this.hud.setMode('air'); this.hud.banner('QUEDA LIVRE', 'Empurre o joystick para mergulhar', 2600); Audio.play('jump'); }
   }
 
@@ -107,7 +111,7 @@ export class Match {
   kill(victim, killer, wname) {
     victim.alive = false; victim.state = 'dead'; victim.deathT = this.time; victim.placement = this.aliveCount() + 1; victim.cancelUse();
     if (victim.vehicle) this.leaveVehicle(victim, true);
-    if (killer && killer !== victim) killer.kills++;
+    if (killer && killer !== victim) { killer.kills++; if (wname === 'Granada') killer.nadeKills++; }
     // solta o equipamento
     const drop = (def, i) => this.loot.spawn(def, victim.pos.x + Math.cos(i * 1.7) * 1.1, victim.pos.z + Math.sin(i * 1.7) * 1.1, victim.pos.y);
     let n = 0; for (const w of victim.weapons) if (w) drop({ kind: 'weapon', id: w.id }, n++);
@@ -131,14 +135,21 @@ export class Match {
   finish(win) {
     if (this.over) return; this.over = true; this.phase = 'ended'; const p = this.player;
     const place = win ? 1 : p.placement || this.botCount + 1, mins = this.time / 60;
-    const coins = Math.round(15 + p.kills * 18 + (win ? 160 : place <= 3 ? 70 : place <= 5 ? 35 : 0) + mins * 4);
+    const fz = this.botCount >= 49 ? 1.8 : this.botCount >= 24 ? 1.35 : 1;
+    const coins = Math.round((15 + p.kills * 18 + (win ? 160 : place <= 3 ? 70 : place <= 5 ? 35 : 0) + mins * 4) * fz);
     SAVE.coins += coins; SAVE.stats.matches++; if (win) SAVE.stats.wins++; SAVE.stats.kills += p.kills; SAVE.stats.best = SAVE.stats.best ? Math.min(SAVE.stats.best, place) : place; save();
-    Audio.engine(false, 0); Audio.wind(0); Audio.play(win ? 'win' : 'lose');
-    this.app.onMatchEnd({ win, place, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, coins, total: this.botCount + 1 });
+    Audio.engine(false, 0); Audio.wind(0); Audio.rain(0); Audio.play(win ? 'win' : 'lose');
+    const total = this.botCount + 1, pr = recordMatch({ win, place, total, kills: p.kills, dmg: p.dmgDealt, time: this.time, nades: p.nadeKills });
+    this.app.onMatchEnd({ win, place, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, coins, total, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins });
   }
 
   // ---- visuais ----
   syncActor(a, dt) {
+    if (!a.isPlayer && a.state !== 'plane') { // LOD: bots distantes não são desenhados nem animados
+      const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = a.state === 'fall' || a.state === 'chute' ? 600 : 420, far = dx * dx + dz * dz > lim * lim;
+      if (far !== a._far) { a._far = far; a.root.visible = !far; }
+      if (far) return;
+    }
     const ch = a.char; let mode = 'ground', extra = {};
     if (a.state === 'plane') mode = 'sit';
     else if (a.state === 'fall') { mode = 'fall'; a.root.position.set(a.pos.x, a.pos.y - 0.45, a.pos.z); ch.root.rotation.y = a.yaw; extra.fallPitch = -1.2 - clamp(-a.vel.y / 60, 0, 1) * 0.35; }
@@ -171,10 +182,13 @@ export class Match {
       if (b.state === 'fall' || b.state === 'chute') {
         const agl = b.ai.air(dt); if (agl <= 0.15 && b.state === 'chute') land(this, b);
         else if (agl <= 0.15 && b.state === 'fall') { b.state = 'chute'; land(this, b); }
-      } else if (b.state === 'ground') b.ai.update(dt);
+      } else if (b.state === 'ground') {
+        const dx = b.pos.x - this.player.pos.x, dz = b.pos.z - this.player.pos.z;
+        if (dx * dx + dz * dz > 260 * 260 && b.ai.mode !== 'combat') { b.ai.acc += dt; if (b.ai.acc >= 0.1) { b.ai.update(b.ai.acc); b.ai.acc = 0; } } else { b.ai.acc = 0; b.ai.update(dt); }
+      }
     }
     for (const a of this.actors) { if (!a.alive) continue; updateWeaponTimers(a, dt); this.survival(a, dt); }
-    this.zone.update(dt);
+    this.zone.update(dt); this.grenades.update(dt);
     for (const v of this.vehicles) if (!v.driver) { if (Math.abs(v.speed) > 0.05) v.update(dt, 0, 0, false, this); }
     this.postUpdate(dt);
     if (this.pendingEnd) { this.pendingEnd.t -= dt; if (this.pendingEnd.t <= 0) this.finish(this.pendingEnd.win); }
@@ -186,14 +200,14 @@ export class Match {
     this.loot.update(dt, this.player.pos.x, this.player.pos.z);
     this.pc.updateCamera(dt);
     this.sky.follow(this.camera.position, this.player.pos, dt);
-    this.fx.update(dt);
+    this.fx.update(dt); this.weather.update(dt, this.camera.position);
     this.hud.update(this, dt);
   }
 
   dispose() {
     for (const a of this.actors) { if (a.root.parent) a.root.parent.remove(a.root); }
     for (const v of this.vehicles) this.scene.remove(v.mesh);
-    this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
+    this.grenades && this.grenades.clear(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
     this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
   }
 }

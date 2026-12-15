@@ -70,7 +70,8 @@ small{color:var(--mut)}
 .menu-btns{display:flex;flex-direction:column;gap:clamp(6px,1.8vh,10px)}
 .menu-btns .btn{justify-content:flex-start;padding:0 20px;min-height:clamp(36px,9.4vh,46px)}
 .menu-btns .btn.primary{justify-content:center}
-.menu-foot{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;letter-spacing:.08em}
+.sizes{display:flex;align-items:center;gap:6px}.sizes button{min-width:42px;height:30px;padding:0 10px;border-radius:9px;font-weight:900;font-size:12px;background:rgba(0,0,0,.4);color:var(--mut);border:1px solid var(--line)}.sizes button.on{background:var(--acc);color:#1a0f02;border-color:var(--acc)}
+.menu-foot{display:flex;align-items:center;justify-content:space-between;color:var(--mut);font-size:11px;letter-spacing:.08em}
 #s-menu{background:linear-gradient(90deg,rgba(6,7,9,.78) 0%,rgba(6,7,9,.35) 42%,transparent 62%),linear-gradient(0deg,rgba(0,0,0,.55),transparent 28%)}
 
 /* painéis laterais (personalizar/loja) */
@@ -229,7 +230,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .cons{width:38px;min-height:38px;border-radius:10px;background:rgba(10,14,20,.72);border:2px solid var(--line);display:grid;place-items:center;position:relative;font-size:15px}
 .cons i{font-style:normal;font-weight:900}.cons b{position:absolute;bottom:0;right:3px;font-size:10px}
 .cons.off{opacity:.35}
-#c-bandage i{color:#eee}#c-medkit i{color:#ef4444}#c-energy i{color:#2de2c4}
+#c-grenade i{color:#ff9a2e}#c-bandage i{color:#eee}#c-medkit i{color:#ef4444}#c-energy i{color:#2de2c4}
 #armor{display:flex;gap:6px;font-size:10px;font-weight:800;color:#8fd0ff;min-height:12px}
 .btns{inset:0;pointer-events:none}
 .btns *{pointer-events:auto}
@@ -291,3 +292,29 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 input{user-select:text;-webkit-user-select:text}
 /* telas não exibidas nunca recebem toques (elementos com visibility:visible explícito dentro de uma tela oculta ainda seriam clicáveis) */
 .screen:not(.show),.screen:not(.show) *{pointer-events:none!important}
+
+/* ---- perfil (v0.3) ---- */
+.chip.profile{cursor:pointer}
+.prof{flex:1;min-height:0;overflow-y:auto;margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding-bottom:20px;touch-action:pan-y;width:min(900px,100%);margin-left:auto;margin-right:auto}
+.pcol{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.pcard h4{margin:0 0 8px;font-size:11px;letter-spacing:.16em;color:var(--mut)}
+.lvl{display:flex;align-items:center;gap:12px}
+.lvl .big{font-size:clamp(26px,7vh,38px);font-weight:900;font-style:italic;color:var(--acc)}
+.lvl small{font-size:11px;color:var(--mut)}
+.xpbar{height:8px;border-radius:6px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:6px}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:6px}
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sgrid div{background:rgba(0,0,0,.28);border-radius:10px;padding:8px 4px;text-align:center}
+.sgrid b{display:block;font-size:clamp(15px,3.8vh,20px)}.sgrid small{font-size:9px;letter-spacing:.12em;color:var(--mut)}
+.mis{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.mis:first-of-type{border-top:0}
+.mis .mt{flex:1;min-width:0}.mis .mt b{display:block;font-size:13px}.mis .mt small{font-size:11px;color:var(--mut)}
+.mis .xpbar{margin-top:5px}
+.mis .btn{min-height:34px;padding:0 12px;font-size:12px}
+.mis.done .mt b{color:var(--gold)}
+.hist{display:flex;flex-direction:column;gap:4px}
+.hist div{display:flex;align-items:center;gap:10px;padding:6px 8px;background:rgba(0,0,0,.25);border-radius:9px;font-size:12px}
+.hist b{min-width:44px;font-size:14px}.hist .w{color:var(--gold)}.hist span{color:var(--mut);flex:1}
+.res-xp{display:flex;align-items:center;gap:8px}.res-xp b{font-size:16px;color:var(--acc)}.res-xp small{font-size:12px;color:var(--mut)}
+@media (max-width:700px){.prof{grid-template-columns:1fr}}
+#s-profile{background:linear-gradient(180deg,rgba(6,8,14,.84),rgba(6,8,14,.7))}
+.pcard{backdrop-filter:none}

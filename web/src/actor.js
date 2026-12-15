@@ -14,7 +14,7 @@ export class Actor {
     this.hp = 100; this.energy = 100; this.vest = 0; this.vestDur = 0; this.helmet = 0;
     this.weapons = [null, null]; this.cur = 0;
     this.ammo = { light: 0, medium: 0, shell: 0, heavy: 0 };
-    this.items = { bandage: 0, medkit: 0, energy: 0 };
+    this.items = { bandage: 0, medkit: 0, energy: 0, grenade: 0 }; this.nadeCd = 0; this.nadeKills = 0;
     this.kills = 0; this.dmgDealt = 0; this.placement = 0; this.deathT = 0;
     this.crouch = false; this.sprint = false; this.reloadT = 0; this.fireCd = 0; this.useT = 0; this.useItem = null; this.recoil = 0;
     this.speed = 0; this.boost = 0; this.vehicle = null; this.lastHit = null; this.lastHitT = -99; this.flash = 0;

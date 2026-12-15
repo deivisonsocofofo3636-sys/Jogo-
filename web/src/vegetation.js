@@ -14,7 +14,7 @@ function oakGeo() {
   return merge([cyl(0.25, 0.4, 3.0, 6, '#7d4e2c', 0, 1.5, 0), part(new THREE.IcosahedronGeometry(2.4, 0), '#4cbc30', 0, 4.6, 0, 0, 0.4, 0, 1, 0.88, 1), part(new THREE.IcosahedronGeometry(1.6, 0), '#76d23e', 1.3, 3.7, 0.5), part(new THREE.IcosahedronGeometry(1.5, 0), '#38a02c', -1.2, 3.9, -0.6)]);
 }
 function rockGeo() {
-  const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = g.attributes.position, r = mulberry32(5), v = new THREE.Vector3(), seen = new Map();
+  const ico = new THREE.IcosahedronGeometry(1, 1), g = ico.index ? ico.toNonIndexed() : ico, p = g.attributes.position, r = mulberry32(5), v = new THREE.Vector3(), seen = new Map();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); const k = v.x.toFixed(3) + v.y.toFixed(3) + v.z.toFixed(3);
     if (!seen.has(k)) seen.set(k, 0.75 + r() * 0.5); v.multiplyScalar(seen.get(k)); v.y *= 0.75; p.setXYZ(i, v.x, v.y, v.z);

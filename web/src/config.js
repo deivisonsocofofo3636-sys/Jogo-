@@ -1,12 +1,14 @@
 // Constantes e dados do jogo (balanceamento, armas, personagens, zona).
 
+export const MATCH_SIZES = [10, 25, 50]; // jogadores por partida (você + bots)
+
 export const MAP = { size: 2048, half: 1024, seg: 256, coast: 850, playR: 960 };
 
 // pr = limite de pixel ratio, scale = multiplicador de resolução.
 export const QUALITY = {
-  low:    { label: 'Baixo', cap: 1.0,  scale: 0.72, shadows: 0,    trees: 0.32, rocks: 0.4, fog: 430, clouds: 0 },
-  medium: { label: 'Médio', cap: 1.25, scale: 1.0,  shadows: 1024, trees: 0.62, rocks: 0.7, fog: 680, clouds: 1 },
-  high:   { label: 'Alto',  cap: 1.75, scale: 1.0,  shadows: 2048, trees: 1.0,  rocks: 1.0, fog: 950, clouds: 1 },
+  low:    { label: 'Baixo', cap: 1.0,  scale: 0.72, shadows: 0,    trees: 0.32, rocks: 0.4, fog: 430, clouds: 0, rain: 350 },
+  medium: { label: 'Médio', cap: 1.25, scale: 1.0,  shadows: 1024, trees: 0.62, rocks: 0.7, fog: 680, clouds: 1, rain: 700 },
+  high:   { label: 'Alto',  cap: 1.75, scale: 1.0,  shadows: 2048, trees: 1.0,  rocks: 1.0, fog: 950, clouds: 1, rain: 1000 },
 };
 
 export const CHARACTERS = [
@@ -23,6 +25,10 @@ export const OUTFITS = [
   { id: 3, name: 'Ouro Velho',    jacket: '#e0a82e', pants: '#6b4a2b', accent: '#fff4dc', price: 700 },
   { id: 4, name: 'Noite Neon',    jacket: '#5a3bd6', pants: '#2a2f6a', accent: '#2de2c4', price: 800 },
   { id: 5, name: 'Camuflagem',    jacket: '#6f8f34', pants: '#566b2a', accent: '#d6e06a', price: 350 },
+  { id: 6, name: 'Areia do Deserto', jacket: '#d9b46a', pants: '#8a6a3c', accent: '#2f7f9a', price: 500 },
+  { id: 7, name: 'Rosa Choque',   jacket: '#f0479a', pants: '#3a2f5c', accent: '#ffe14a', price: 550 },
+  { id: 8, name: 'Oceano',        jacket: '#1fa7c9', pants: '#1f3d63', accent: '#ffffff', price: 600 },
+  { id: 9, name: 'Chama Viva',    jacket: '#ff6a1a', pants: '#3b2a24', accent: '#ffd23a', price: 900 },
 ];
 
 export const CHUTES = [
@@ -30,6 +36,9 @@ export const CHUTES = [
   { id: 1, name: 'Esmeralda',   colors: ['#1f8f5a', '#e8f0e0'], price: 200 },
   { id: 2, name: 'Pôr do Sol',  colors: ['#f08a2a', '#7a2d6b'], price: 250 },
   { id: 3, name: 'Preto Fosco', colors: ['#25272b', '#c9a227'], price: 400 },
+  { id: 4, name: 'Aurora',      colors: ['#2de2c4', '#7a3bd6'], price: 450 },
+  { id: 5, name: 'Bandeira',    colors: ['#2fb34a', '#ffd23a'], price: 500 },
+  { id: 6, name: 'Brasa',       colors: ['#e0382c', '#25272b'], price: 650 },
 ];
 
 export const WEAPONS = {
@@ -37,6 +46,9 @@ export const WEAPONS = {
   zumbido: { name: 'Zumbido SX',  type: 'Submetralhadora',  ammo: 'light',  dmg: 13, rof: 0.07, mag: 30, reload: 1.8, spread: 0.028, range: 80,  auto: true,  pellets: 1, rarity: 0, snd: 'smg',     zoom: 1.35, rank: 2 },
   aurora:  { name: 'Aurora AR-7', type: 'Fuzil de assalto', ammo: 'medium', dmg: 21, rof: 0.10, mag: 30, reload: 2.1, spread: 0.016, range: 180, auto: true,  pellets: 1, rarity: 1, snd: 'rifle',   zoom: 1.6,  rank: 4 },
   trovao:  { name: 'Trovão 12',   type: 'Escopeta',         ammo: 'shell',  dmg: 11, rof: 0.80, mag: 6,  reload: 2.4, spread: 0.075, range: 42,  auto: false, pellets: 8, rarity: 1, snd: 'shotgun', zoom: 1.3,  rank: 3 },
+  pioneiro:{ name: 'Pioneiro R-44', type: 'Revólver',        ammo: 'heavy',  dmg: 46, rof: 0.55, mag: 6,  reload: 2.2, spread: 0.008, range: 130, auto: false, pellets: 1, rarity: 1, snd: 'revolver', zoom: 1.35, rank: 3 },
+  corvo:   { name: 'Corvo DM-9',  type: 'Fuzil de precisão', ammo: 'medium', dmg: 38, rof: 0.38, mag: 10, reload: 2.3, spread: 0.005, range: 300, auto: false, pellets: 1, rarity: 1, snd: 'dmr',     zoom: 2.4,  rank: 4 },
+  ceifador:{ name: 'Ceifador LMG', type: 'Metralhadora',     ammo: 'medium', dmg: 19, rof: 0.09, mag: 60, reload: 4.4, spread: 0.032, range: 170, auto: true,  pellets: 1, rarity: 2, snd: 'lmg',     zoom: 1.4,  rank: 4.5 },
   falcao:  { name: 'Falcão S-50', type: 'Sniper',           ammo: 'heavy',  dmg: 82, rof: 1.40, mag: 5,  reload: 3.0, spread: 0.002, range: 450, auto: false, pellets: 1, rarity: 2, snd: 'sniper',  zoom: 3.4,  rank: 5 },
 };
 
@@ -62,6 +74,7 @@ export const CONSUMABLES = {
   bandage: { name: 'Bandagem',   time: 2.2, heal: 15,  cap: 75,  max: 8, color: '#e8e8e8' },
   medkit:  { name: 'Kit médico', time: 4.5, heal: 100, cap: 100, max: 3, color: '#e0463c' },
   energy:  { name: 'Energético', time: 1.8, heal: 0,   cap: 100, max: 4, color: '#2de2c4' },
+  grenade: { name: 'Granada',    time: 0,   heal: 0,   cap: 100, max: 4, color: '#ff9a2e' },
 };
 
 // Cada fase: espera (s) antes de fechar, duração do fechamento, raio final, dano/s fora da zona.
@@ -74,7 +87,7 @@ export const ZONE_PHASES = [
   { wait: 20,  shrink: 25, r: 6,   dmg: 20 },
 ];
 
-export const BOT_NAMES = ['Lobo', 'Sombra', 'Tigre', 'Falcão', 'Fênix', 'Titã', 'Cobra', 'Ônix', 'Raio', 'Zeca', 'Vento', 'Dani', 'Brasa', 'Corvo', 'Trovão', 'Gelo'];
+export const BOT_NAMES = ['Lobo', 'Sombra', 'Tigre', 'Falcão', 'Fênix', 'Titã', 'Cobra', 'Ônix', 'Raio', 'Zeca', 'Vento', 'Dani', 'Brasa', 'Corvo', 'Trovão', 'Gelo', 'Pantera', 'Jaguar', 'Bruma', 'Cometa', 'Rocha', 'Duna', 'Faísca', 'Lince', 'Mamba', 'Nimbus', 'Orca', 'Pixel', 'Quasar', 'Rubi', 'Safira', 'Tufão'];
 
 export const TIPS = [
   'Toque no mapa durante o voo para marcar o local de pouso.',
@@ -84,4 +97,8 @@ export const TIPS = [
   'Colete e capacete absorvem dano. Use o inventário para curar.',
   'Veículos são rápidos, mas chamam atenção.',
   'Tiros na cabeça causam muito mais dano.',
+  'Granadas explodem após 2,5 s: jogue de trás de uma parede.',
+  'Complete as missões diárias no Perfil para ganhar moedas e XP.',
+  'Na chuva e na névoa a visão diminui: use o som para achar inimigos.',
+  'A moto é a mais rápida, mas não protege você dos tiros.',
 ];
