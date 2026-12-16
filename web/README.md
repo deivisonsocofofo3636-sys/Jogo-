@@ -60,3 +60,11 @@ Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ra
 - **Perfil** (toque no seu nome no menu): nível e XP, 3 missões diárias com moedas, estatísticas e últimas partidas.
 - **Loja**: 4 roupas e 3 paraquedas novos.
 - Tudo salvo no aparelho (`ultimazona.save.v1`); saves antigos continuam válidos.
+
+## Versão 0.3.1 (Teclado e mouse)
+- **Modo teclado e mouse** para PC e para celular com teclado/mouse conectados (USB ou Bluetooth). Em *Configurações → Controles*: **Auto** (troca sozinho ao detectar mouse/teclado ou toque), **Toque** ou **Teclado e mouse**. Também dá para forçar com `?ctrl=touch` ou `?ctrl=kbm` na URL.
+- Mouse: mover = olhar, botão esquerdo = atirar (segurar), botão direito = mirar (segurar), roda = alterna entre as duas armas.
+- Teclas: WASD move, Shift corre, Espaço pula/salta/abre o paraquedas/freio de mão, C ou Ctrl agacha, R recarrega, 1/2 armas, 3/4/5 atadura/kit/energético, Q cura, G granada, E ou F pega item/entra no veículo, Tab ou I mochila, M mapa, T câmera do avião, Esc pausa. A lista completa fica em Configurações.
+- No modo teclado e mouse os botões de toque somem e a tela mostra a tecla de cada atalho.
+- **Captura do mouse**: no navegador usa o Pointer Lock; no app Android (8.0+) o app captura o mouse (`MouseCapture.java`) e repassa o movimento, os botões e a roda ao jogo. Se o navegador não conseguir travar o ponteiro, o cursor gira a câmera mesmo assim.
+- Ao pausar, abrir mochila ou mapa, o mouse é solto para você clicar nos botões; ao voltar, é capturado de novo.

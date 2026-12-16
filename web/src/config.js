@@ -101,4 +101,5 @@ export const TIPS = [
   'Complete as missões diárias no Perfil para ganhar moedas e XP.',
   'Na chuva e na névoa a visão diminui: use o som para achar inimigos.',
   'A moto é a mais rápida, mas não protege você dos tiros.',
+  'Com teclado e mouse: WASD move, clique atira, botão direito mira e a roda troca de arma.',
 ];

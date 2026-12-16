@@ -45,7 +45,7 @@ export const TEMPLATE = `
       <button class="btn" data-go="settings">${ICON.gear}<span>CONFIGURAÇÕES</span></button>
     </nav>
   </div>
-  <div class="menu-foot"><span>v0.3 · Mega Atualização</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.3.1 · Teclado e mouse</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -88,7 +88,7 @@ export const TEMPLATE = `
     <div id="touch"><div id="joyBase"><div id="joyKnob"></div></div></div>
     <div class="g g-all topleft"><div id="minimap"><canvas id="mini" width="300" height="300"></canvas><i class="north">N</i></div><div id="zoneinfo"><i></i><span id="zonetxt">—</span></div></div>
     <div class="g g-all topcenter"><div class="pill"><b id="alive">11</b><small>VIVOS</small></div><div class="pill"><b id="kills">0</b><small>ABATES</small></div></div>
-    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" aria-label="Mochila">${ICON.bag}</button><button class="icon-btn" data-act="map" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
+    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila">${ICON.bag}</button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
     <div id="fps" class="g g-all"></div>
     <div id="banner"><b></b><small></small></div>
     <div id="cross" class="g g-ground"><i></i><i></i><i></i><i></i><u id="hitm"></u></div>
@@ -96,7 +96,7 @@ export const TEMPLATE = `
     <div class="g g-ground g-vehicle botcenter">
       <div id="vitals"><div class="bar hp"><i id="hpfill"></i><s id="arfill"></s><b id="hptxt">100</b></div><div class="bar en"><i id="enfill"></i></div></div>
       <div id="slots"><div class="slot" data-act="slot0" id="slot0"><small>1</small><b></b><em></em></div><div class="slot" data-act="slot1" id="slot1"><small>2</small><b></b><em></em></div>
-        <div class="cons" data-act="useBandage" id="c-bandage"><i>+</i><b>0</b></div><div class="cons" data-act="useMedkit" id="c-medkit"><i>✚</i><b>0</b></div><div class="cons" data-act="useEnergy" id="c-energy"><i>⚡</i><b>0</b></div><div class="cons" data-act="throwNade" id="c-grenade"><i>●</i><b>0</b></div></div>
+        <div class="cons" data-act="useBandage" data-k="3" id="c-bandage"><i>+</i><b>0</b></div><div class="cons" data-act="useMedkit" data-k="4" id="c-medkit"><i>✚</i><b>0</b></div><div class="cons" data-act="useEnergy" data-k="5" id="c-energy"><i>⚡</i><b>0</b></div><div class="cons" data-act="throwNade" data-k="G" id="c-grenade"><i>●</i><b>0</b></div></div>
       <div id="armor"><span id="vest"></span><span id="helm"></span></div>
     </div>
     <div class="g g-ground btns">

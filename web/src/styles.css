@@ -318,3 +318,20 @@ input{user-select:text;-webkit-user-select:text}
 @media (max-width:700px){.prof{grid-template-columns:1fr}}
 #s-profile{background:linear-gradient(180deg,rgba(6,8,14,.84),rgba(6,8,14,.7))}
 .pcard{backdrop-filter:none}
+
+/* ================= teclado e mouse ================= */
+html.kbm #touch,html.kbm #hud .btns,html.kbm #hud .vbtns .tb.brake{display:none!important}
+html.kbm .mini-btns{margin-bottom:10px}
+html.kbm .mini-btns .icon-btn{position:relative}
+html.kbm .mini-btns .icon-btn::after{content:attr(data-k);position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);font-size:8px;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+html.kbm .cons::before{content:attr(data-k);position:absolute;top:1px;left:4px;font-size:9px;font-weight:900;color:var(--acc);pointer-events:none}
+html.kbm #prompt span::before{content:"[E]  ";color:var(--acc);font-weight:900}
+html.kbm .planebox .btn.big span::after,html.kbm #btn-chute span::after{content:"  [ESPAÇO]";opacity:.8;font-weight:800}
+html.kbm #speedo::after{content:"ESPAÇO: freio";display:block;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--mut);margin-top:3px}
+html.kbm.nolock #s-game{cursor:none}
+html.kbm.nolock #s-game .overlay.show,html.kbm.nolock #s-game .overlay.show *{cursor:default}
+.keys{padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.keys h4{margin:0 0 8px;font-size:10px;letter-spacing:.2em;color:var(--mut)}
+.keys dl{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 22px}
+.keys dl div{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.keys dt{color:var(--mut)}.keys dd{margin:0;font-weight:800;white-space:nowrap;text-align:right}

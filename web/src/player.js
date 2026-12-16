@@ -23,14 +23,14 @@ export class PlayerController {
 
   look(dt) {
     const L = Input.consumeLook(); this.L = L; if (L.x || L.y) this.lastLook = this.m.time;
-    const zoom = this.scoped ? this.m.player.wdef.zoom : 1, sens = (Input.touch ? 0.0042 : 0.0024) * Input.sens / (zoom > 1 ? zoom * 0.7 : 1);
+    const zoom = this.scoped ? this.m.player.wdef.zoom : 1, sens = Input.lookScale * Input.sens / (zoom > 1 ? zoom * 0.7 : 1);
     this.camYaw -= L.x * sens; this.camPitch -= L.y * sens * (SAVE.settings.invertY ? -1 : 1);
     this.camPitch = clamp(this.camPitch, -1.3, 1.15);
     if (this.kickAcc > 0) { const r = Math.min(this.kickAcc, dt * 0.22); this.kickAcc -= r; this.camPitch -= r * 0.8; }
   }
 
   update(dt) {
-    const m = this.m, p = m.player; Input.vehicleMode = p.state === 'vehicle';
+    const m = this.m, p = m.player; Input.vehicleMode = p.state === 'vehicle'; this.wheel = Input.takeWheel();
     if (!p.alive) { this.deadSpin += dt; this.camYaw += dt * 0.25; Input.consumeLook(); return; }
     this.look(dt);
     if (p.state === 'plane') this.planeCtl(dt); else if (p.state === 'fall' || p.state === 'chute') this.airCtl(dt);
@@ -69,6 +69,7 @@ export class PlayerController {
     stepGround(m, p, (dx / l) * sp * mag, (dz / l) * sp * mag, dt, I.pressed('jump') && !p.crouch);
     p.yaw = this.camYaw; p.pitch = clamp(this.camPitch, -1.1, 1.0);
     if (I.pressed('slot0')) p.switchTo(0); if (I.pressed('slot1')) p.switchTo(1);
+    if (this.wheel) p.switchTo(1 - p.cur); // roda do mouse: alterna entre as duas armas
     if (I.pressed('reload') && p.startReload()) Audio.play('reload');
     if (I.pressed('heal')) { if (p.hp < 50 && p.items.medkit) p.startUse('medkit'); else if (p.items.bandage && p.startUse('bandage')) { /* ok */ } else if (p.items.medkit) p.startUse('medkit'); }
     if (I.pressed('throwNade')) this.throwGrenade();

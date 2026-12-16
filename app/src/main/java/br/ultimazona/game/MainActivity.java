@@ -4,10 +4,13 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -18,6 +21,8 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private WebView web;
     private long lastBack = 0;
+    private MouseCapture mouse;
+    private boolean wantCapture = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,7 +39,10 @@ public class MainActivity extends Activity {
         web.setLongClickable(false);
         web.setHapticFeedbackEnabled(false);
         web.setOnLongClickListener(v -> true);
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
         setContentView(web);
+        web.requestFocus();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -47,10 +55,41 @@ public class MainActivity extends Activity {
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
 
+        web.addJavascriptInterface(new Bridge(), "ZonaNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient());
         web.loadUrl("file:///android_asset/www/index.html");
         immersive();
+    }
+
+    /** Ponte com o jogo: o JavaScript liga/desliga a captura do mouse (olhar sem limite de tela). */
+    private final class Bridge {
+        @JavascriptInterface
+        public boolean supported() {
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O;
+        }
+
+        @JavascriptInterface
+        public void capture(final boolean on) {
+            runOnUiThread(() -> setCapture(on));
+        }
+    }
+
+    private void setCapture(boolean on) {
+        wantCapture = on;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || web == null) return;
+        if (mouse == null) mouse = new MouseCapture(web);
+        mouse.setOn(on);
+    }
+
+    /** O botão direito do mouse vira "Voltar" no Android; durante a captura ele serve para mirar, então ignoramos. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (wantCapture && e.getKeyCode() == KeyEvent.KEYCODE_BACK
+                && (e.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) {
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     private void immersive() {
@@ -75,7 +114,10 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) immersive();
+        if (hasFocus) {
+            immersive();
+            if (wantCapture) setCapture(true); // o sistema solta a captura quando a janela perde o foco
+        }
     }
 
     /** Voltar: o jogo trata (fecha painel, pausa, volta de tela). No menu inicial, toque duas vezes para sair. */
@@ -100,6 +142,7 @@ public class MainActivity extends Activity {
         // pausa a partida antes de o app ir para segundo plano
         web.evaluateJavascript("window.__appPause&&window.__appPause()", null);
         web.onPause();
+        if (wantCapture) setCapture(false);
         super.onPause();
     }
 

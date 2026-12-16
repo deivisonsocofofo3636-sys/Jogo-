@@ -102,6 +102,7 @@ const app = {
       return false;
     };
     window.__appPause = () => this.autoPause();
+    Input.onMode = (k) => { if (this.mode === 'game') this.ui.toast(k ? 'Teclado e mouse ativados' : 'Controles de toque ativados'); };
     if (TEST) { window.__app = this; this.Input = Input; }
   },
 

@@ -46,7 +46,7 @@ export class Hud {
   // ---- overlays ----
   openOverlay(name) {
     this.closeOverlays(true); this.overlay = name; this.el['ov-' + name].classList.add('show'); Input.enabled = false; Input.reset();
-    if (name === 'map') { this.mapOpen = true; this.el['map-help'].textContent = this.match && this.match.phase === 'drop' ? 'Toque no mapa para marcar o local de pouso' : 'Toque no mapa para marcar um destino'; this.drawBig(); }
+    if (name === 'map') { this.mapOpen = true; const tq = Input.kbm ? 'Clique' : 'Toque'; this.el['map-help'].textContent = this.match && this.match.phase === 'drop' ? tq + ' no mapa para marcar o local de pouso' : tq + ' no mapa para marcar um destino'; this.drawBig(); }
     if (name === 'bag') this.renderBag();
     Audio.play('click');
   }
@@ -137,7 +137,7 @@ export class Hud {
     // voo
     if (this.mode === 'air' || this.mode === 'chute') {
       const agl = Math.max(0, p.pos.y - m.world.height(p.pos.x, p.pos.z)); E.alt.textContent = Math.round(agl); E.spd.textContent = Math.round(p.vel.length() * 3.6);
-      E.mkd.textContent = m.marker ? Math.round(Math.hypot(m.marker.x - p.pos.x, m.marker.z - p.pos.z)) + ' m' : 'toque no mapa';
+      E.mkd.textContent = m.marker ? Math.round(Math.hypot(m.marker.x - p.pos.x, m.marker.z - p.pos.z)) + ' m' : Input.kbm ? 'clique no mapa' : 'toque no mapa';
     } else if (this.mode === 'plane') { const left = Math.max(0, Math.ceil((m.plane.len - m.plane.s) / m.plane.speed)); E.mkd.textContent = ''; E.zonetxt.textContent = 'AVIÃO · ' + left + 's PARA O FIM DA ROTA'; E['pl-sub'].textContent = m.marker ? 'Pouso marcado · ' + Math.round(Math.hypot(m.marker.x - m.planePos.x, m.marker.z - m.planePos.z)) + ' m do avião' : 'Marque o pouso no mapa (botão do mapa)'; }
     if (this.mode === 'vehicle' && p.vehicle) E.kmh.textContent = Math.round(Math.abs(p.vehicle.speed) * 3.6);
     this.miniT -= dt; if (this.miniT <= 0 && !this.mapOpen) { this.miniT = 0.06; this.drawMini(); } if (this.mapOpen) { this.mapT = (this.mapT || 0) - dt; if (this.mapT <= 0) { this.mapT = 0.12; this.drawBig(); } }
