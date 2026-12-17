@@ -1,5 +1,6 @@
 // Controle do jogador por estado (avião, queda, paraquedas, solo, veículo) e câmera em terceira pessoa.
 import * as THREE from 'three';
+import { iconKey } from './icons.js';
 import { Input } from './input.js';
 import { SAVE } from './storage.js';
 import { stepGround, stepAir, openChute, land, SPEED } from './movement.js';
@@ -84,7 +85,7 @@ export class PlayerController {
     for (const it of list) if (useful(p, it) && (!best || it.d < best.d)) best = it;
     this.near = best;
     if (this.autoT <= 0) { this.autoT = 0.15; for (const it of list) if (it.d < 1.4 && it.kind !== 'weapon' && useful(p, it)) tryPickup(p, it, m.loot, true); else if (it.d < 1.4 && it.kind === 'weapon' && (!p.weapons[0] || !p.weapons[1])) tryPickup(p, it, m.loot, true); }
-    this.prompt = this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color } : null;
+    this.prompt = this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color, ico: iconKey(best) } : null;
     if (I.pressed('interact') || I.pressed('vehicle')) { if (this.nearVeh) { m.enterVehicle(p, this.nearVeh); Audio.play('click'); } else if (best) tryPickup(p, best, m.loot, false); }
   }
 

@@ -4,6 +4,7 @@ import { TEMPLATE } from './templates.js';
 import { QUALITY } from './config.js';
 import { SAVE } from './storage.js';
 import { Input } from './input.js';
+import { setupIcons } from './icons.js';
 import { Audio } from './audio.js';
 import { World } from './world.js';
 import { Sky } from './sky.js';
@@ -26,6 +27,7 @@ const app = {
   // ---------- inicialização ----------
   async boot() {
     $('ui').innerHTML = TEMPLATE;
+    setupIcons();
     const bar = (p, t) => { $('bootbar').style.width = p * 100 + '%'; $('boottxt').textContent = t; };
     bar(0.1, 'Iniciando gráficos...'); await frame();
     Input.init($('ui')); Input.els.joyBase = $('joyBase'); Input.els.joyKnob = $('joyKnob');

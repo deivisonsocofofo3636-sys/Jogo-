@@ -45,7 +45,7 @@ export const TEMPLATE = `
       <button class="btn" data-go="settings">${ICON.gear}<span>CONFIGURAÇÕES</span></button>
     </nav>
   </div>
-  <div class="menu-foot"><span>v0.3.1 · Teclado e mouse</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.3.2 · Arte Higgsfield</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -88,7 +88,7 @@ export const TEMPLATE = `
     <div id="touch"><div id="joyBase"><div id="joyKnob"></div></div></div>
     <div class="g g-all topleft"><div id="minimap"><canvas id="mini" width="300" height="300"></canvas><i class="north">N</i></div><div id="zoneinfo"><i></i><span id="zonetxt">—</span></div></div>
     <div class="g g-all topcenter"><div class="pill"><b id="alive">11</b><small>VIVOS</small></div><div class="pill"><b id="kills">0</b><small>ABATES</small></div></div>
-    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila">${ICON.bag}</button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
+    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila"><span class="ico bagico" style="--ix:2;--iy:2"></span></button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
     <div id="fps" class="g g-all"></div>
     <div id="banner"><b></b><small></small></div>
     <div id="cross" class="g g-ground"><i></i><i></i><i></i><i></i><u id="hitm"></u></div>

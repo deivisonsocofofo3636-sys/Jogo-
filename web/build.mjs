@@ -11,6 +11,7 @@ const result = await build({
   target: ['es2020'],
   write: false,
   legalComments: 'none',
+  loader: { '.jpg': 'dataurl', '.webp': 'dataurl' },
   logLevel: 'warning',
 });
 

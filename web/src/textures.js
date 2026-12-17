@@ -1,6 +1,7 @@
 // Texturas procedurais (canvas) — sem arquivos externos, tudo funciona offline.
 import * as THREE from 'three';
 import { mulberry32 } from './util.js';
+import { ART } from './arte.js';
 
 function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -106,7 +107,14 @@ function facadeTex(v) {
     }
   }
   g.fillStyle = v.band; g.fillRect(0, 0, 256, 5); g.fillRect(0, 125, 256, 6); g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, 5, 256, 3); g.fillRect(0, 131, 256, 3);
-  return finish(c);
+  const art = ART.facades[v.id];
+  if (!art) return finish(c);
+  // arte da Higgsfield (512x512, 2 andares): começa com a versão procedural ampliada e troca assim que a imagem carrega
+  const big = cv(512, 512), bg = big.getContext('2d'); bg.drawImage(c, 0, 0, 512, 512);
+  const tex = finish(big), img = new Image();
+  img.onload = () => { bg.drawImage(img, 0, 0, 512, 512); tex.needsUpdate = true; };
+  img.src = art;
+  return tex;
 }
 
 // Telhas e chapa metálica (quase brancas: a cor vem do vértice)

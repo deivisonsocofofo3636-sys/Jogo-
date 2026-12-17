@@ -37,6 +37,7 @@ node build.mjs --dev    # sem minificar
 | `world.js`, `terrain.js`, `settlements.js`, `vegetation.js`, `colliders.js`, `lbuilder.js` | mapa, terreno, construções, colisão |
 | `character.js`, `weapons3d.js`, `vehicles3d.js`, `sky.js`, `fx.js`, `textures.js`, `geo.js` | modelos, céu/iluminação, efeitos |
 | `audio.js`, `input.js`, `storage.js`, `config.js`, `util.js` | som sintetizado, controles, save, constantes |
+| `arte.js`, `arte/`, `icons.js` | arte feita na Higgsfield (fachadas e ícones) embutida no HTML e mapa dos ícones |
 
 ## Versão 0.2 (atualização)
 - HUD: aviso (toast) abaixo dos contadores, botão de mochila no canto superior direito (antes cobria os slots), botões sem sobreposição em telas de 640x360 até 1024x768, traçante de tiro fino.
@@ -68,3 +69,9 @@ Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ra
 - No modo teclado e mouse os botões de toque somem e a tela mostra a tecla de cada atalho.
 - **Captura do mouse**: no navegador usa o Pointer Lock; no app Android (8.0+) o app captura o mouse (`MouseCapture.java`) e repassa o movimento, os botões e a roda ao jogo. Se o navegador não conseguir travar o ponteiro, o cursor gira a câmera mesmo assim.
 - Ao pausar, abrir mochila ou mapa, o mouse é solto para você clicar nos botões; ao voltar, é capturado de novo.
+
+## Versão 0.3.2 (Arte da Higgsfield)
+- **Fachadas**: 6 das 8 variações de casa (rosa, amarelo, azul, menta, terra, lilás) usam arte gerada na Higgsfield (512×512, dois andares por repetição). Grafite e tijolo continuam procedurais. A textura nasce procedural e troca pela arte assim que a imagem carrega.
+- **Ícones**: atlas 4×4 (`src/arte/icones.webp`) usado na mochila, nos slots de arma, nos itens de cura, no botão da mochila e no aviso "Pegar ...". Armas novas (Pioneiro, Corvo, Ceifador) usam o ícone da classe (pistola, sniper, fuzil); a granada mantém o símbolo "●".
+- As imagens entram no HTML como data URL (o jogo continua sendo um único arquivo offline, ~1,2 MB).
+- Origem: duas folhas geradas (`nano_banana_2_1`), baixadas por GitHub Actions para a branch `art-fetch` e recortadas com script (remoção de fundo, preenchimento do interior, grade 128 px).

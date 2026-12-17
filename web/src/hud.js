@@ -1,5 +1,6 @@
 // HUD da partida: barras, munição, minimapa, mapa grande, mochila, killfeed, avisos e indicadores.
 import { WEAPONS, AMMO, ARMOR, CONSUMABLES, MAP, ZONE_PHASES } from './config.js';
+import { iconKey, icoHTML, setIconVars } from './icons.js';
 import { SAVE } from './storage.js';
 import { SETTLEMENTS } from './terrain.js';
 import { Input } from './input.js';
@@ -95,11 +96,11 @@ export class Hud {
     const wcol = p.weapons.map((w, i) => {
       if (!w) return `<div class="bi"><div class="grow"><b style="color:var(--mut)">Slot ${i + 1} vazio</b></div></div>`;
       const d = WEAPONS[w.id];
-      return `<div class="bi ${i === p.cur ? 'sel' : ''}"><i class="dot" style="background:${['#b8c0c8', '#3aa0ff', '#c25bff'][d.rarity]}"></i><div class="grow"><b>${d.name}</b><small>${d.type} · ${w.mag}/${d.mag} · ${AMMO[d.ammo].name}</small></div><button class="btn" data-bag="equip" data-i="${i}">EQUIPAR</button><button class="btn danger" data-bag="drop" data-i="${i}">LARGAR</button></div>`;
+      return `<div class="bi ${i === p.cur ? 'sel' : ''}">${icoHTML(iconKey({ kind: 'weapon', id: w.id }), ['#b8c0c8', '#3aa0ff', '#c25bff'][d.rarity])}<div class="grow"><b>${d.name}</b><small>${d.type} · ${w.mag}/${d.mag} · ${AMMO[d.ammo].name}</small></div><button class="btn" data-bag="equip" data-i="${i}">EQUIPAR</button><button class="btn danger" data-bag="drop" data-i="${i}">LARGAR</button></div>`;
     }).join('');
-    const arm = `<div class="bi"><i class="dot" style="background:#7fb2e0"></i><div class="grow"><b>${p.vest ? ARMOR.vest[p.vest].name : 'Sem colete'}</b><small>${p.vest ? 'Durabilidade ' + Math.round(p.vestDur) : 'Absorve dano'}</small></div></div><div class="bi"><i class="dot" style="background:#8fa58a"></i><div class="grow"><b>${p.helmet ? ARMOR.helmet[p.helmet].name : 'Sem capacete'}</b><small>${p.helmet ? '-' + Math.round(ARMOR.helmet[p.helmet].red * 100) + '% dano na cabeça' : 'Protege a cabeça'}</small></div></div>`;
-    const ammo = Object.keys(AMMO).map((t) => `<div class="bi"><i class="dot" style="background:${AMMO[t].color}"></i><div class="grow"><b>${AMMO[t].name}</b><small>${p.ammo[t]} / ${AMMO[t].max}</small></div></div>`).join('');
-    const cons = Object.keys(CONSUMABLES).map((t) => `<div class="bi"><i class="dot" style="background:${CONSUMABLES[t].color}"></i><div class="grow"><b>${CONSUMABLES[t].name} ×${p.items[t]}</b><small>${t === 'energy' ? 'Energia total + regeneração' : t === 'grenade' ? 'Explode em 2,5 s · dano em área' : '+' + CONSUMABLES[t].heal + ' vida (máx ' + CONSUMABLES[t].cap + ')'}</small></div><button class="btn primary" data-bag="use" data-i="${t}" ${p.items[t] ? '' : 'disabled'}>${t === 'grenade' ? 'JOGAR' : 'USAR'}</button></div>`).join('');
+    const arm = `<div class="bi">${p.vest ? icoHTML(iconKey({ kind: 'vest', lvl: p.vest }), '#7fb2e0') : '<i class="dot" style="background:#7fb2e0"></i>'}<div class="grow"><b>${p.vest ? ARMOR.vest[p.vest].name : 'Sem colete'}</b><small>${p.vest ? 'Durabilidade ' + Math.round(p.vestDur) : 'Absorve dano'}</small></div></div><div class="bi">${p.helmet ? icoHTML(iconKey({ kind: 'helmet', lvl: p.helmet }), '#8fa58a') : '<i class="dot" style="background:#8fa58a"></i>'}<div class="grow"><b>${p.helmet ? ARMOR.helmet[p.helmet].name : 'Sem capacete'}</b><small>${p.helmet ? '-' + Math.round(ARMOR.helmet[p.helmet].red * 100) + '% dano na cabeça' : 'Protege a cabeça'}</small></div></div>`;
+    const ammo = Object.keys(AMMO).map((t) => `<div class="bi">${icoHTML(iconKey({ kind: 'ammo', type: t }), AMMO[t].color)}<div class="grow"><b>${AMMO[t].name}</b><small>${p.ammo[t]} / ${AMMO[t].max}</small></div></div>`).join('');
+    const cons = Object.keys(CONSUMABLES).map((t) => `<div class="bi">${iconKey({ kind: 'cons', id: t }) ? icoHTML(iconKey({ kind: 'cons', id: t }), CONSUMABLES[t].color) : `<i class="dot" style="background:${CONSUMABLES[t].color}"></i>`}<div class="grow"><b>${CONSUMABLES[t].name} ×${p.items[t]}</b><small>${t === 'energy' ? 'Energia total + regeneração' : t === 'grenade' ? 'Explode em 2,5 s · dano em área' : '+' + CONSUMABLES[t].heal + ' vida (máx ' + CONSUMABLES[t].cap + ')'}</small></div><button class="btn primary" data-bag="use" data-i="${t}" ${p.items[t] ? '' : 'disabled'}>${t === 'grenade' ? 'JOGAR' : 'USAR'}</button></div>`).join('');
     body.innerHTML = `<div class="bag-grid"><div class="bag-col"><h4>ARMAS</h4>${wcol}<h4>EQUIPAMENTO</h4>${arm}</div><div class="bag-col"><h4>MUNIÇÃO</h4>${ammo}</div><div class="bag-col"><h4>CONSUMÍVEIS</h4>${cons}</div></div>`;
     body.querySelectorAll('[data-bag]').forEach((b) => b.addEventListener('click', () => this.bagAction(b.dataset.bag, b.dataset.i)));
   }
@@ -122,13 +123,14 @@ export class Hud {
     E.enfill.style.width = clamp(p.energy, 0, 100) + '%';
     for (let i = 0; i < 2; i++) {
       const s = E['slot' + i], w = p.weapons[i], d = w && WEAPONS[w.id]; s.classList.toggle('sel', i === p.cur); s.classList.toggle('empty', !w);
+      const ik = w ? iconKey({ kind: 'weapon', id: w.id }) : null; if (s._ik !== ik) { s._ik = ik; s.classList.toggle('hasico', !!ik); if (ik) setIconVars(s, ik); }
       s.children[1].textContent = w ? d.name : 'Vazio'; s.children[2].textContent = w ? (i === p.cur && p.reloadT > 0 ? 'RECARREGANDO' : `${w.mag} / ${p.ammo[d.ammo]}`) : '—';
     }
     for (const t of ['bandage', 'medkit', 'energy', 'grenade']) { const e = E['c-' + t]; e.children[1].textContent = p.items[t]; e.classList.toggle('off', !p.items[t]); }
     const vest = p.vest ? ARMOR.vest[p.vest].name : '', helm = p.helmet ? ARMOR.helmet[p.helmet].name : '';
     E.armor.textContent = p.useT > 0 ? `Usando ${CONSUMABLES[p.useItem].name}… ${p.useT.toFixed(1)}s` : [vest, helm].filter(Boolean).join(' · ');
     // prompt
-    const pr = m.pc.prompt, pe = E.prompt; if (pr && (p.state === 'ground' || p.state === 'vehicle')) { pe.classList.remove('none'); pe.querySelector('span').textContent = pr.text; pe.querySelector('i').style.background = pr.color || 'var(--acc)'; } else pe.classList.add('none');
+    const pr = m.pc.prompt, pe = E.prompt; if (pr && (p.state === 'ground' || p.state === 'vehicle')) { pe.classList.remove('none'); pe.querySelector('span').textContent = pr.text; const pi = pe.querySelector('i'); pi.classList.toggle('has', !!pr.ico); if (pr.ico) { pi.style.background = ''; setIconVars(pi, pr.ico); } else pi.style.background = pr.color || 'var(--acc)'; } else pe.classList.add('none');
     // zona
     const z = m.zone, zi = E.zoneinfo; let txt = 'ZONA INICIA APÓS O POUSO';
     if (z.started) { if (z.state === 'wait') txt = 'ZONA FECHA EM ' + fmtTime(z.t); else if (z.state === 'shrink') txt = 'ZONA FECHANDO ' + fmtTime(z.t); else txt = 'ZONA FINAL'; }
