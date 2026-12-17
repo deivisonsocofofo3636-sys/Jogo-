@@ -1,0 +1,30 @@
+name: Baixar imagens da Higgsfield
+
+# Baixa as 2 imagens que o dono do jogo gerou na própria conta Higgsfield (fachadas das casas e ícones dos itens)
+# e guarda na pasta art/ desta branch. Pedido expresso do dono do repositório.
+on:
+  push:
+    branches: [art-fetch]
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar
+        run: |
+          mkdir -p art
+          curl -fsSL --retry 3 -o art/facades.png "https://d8j0ntlcm91z4.cloudfront.net/user_3Mv8aANAaK28tRmtP67dOt3SilP/hf_20261213_192258_39327071-760b-4da5-9c9e-d8653e7de51f.png"
+          curl -fsSL --retry 3 -o art/items.png "https://d8j0ntlcm91z4.cloudfront.net/user_3Mv8aANAaK28tRmtP67dOt3SilP/hf_20261213_192335_6cc81e4a-2322-4d0b-9066-cc7ed510f851.png"
+          file art/*.png
+          ls -l art
+      - name: Guardar na branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add art
+          git commit -m "Imagens da Higgsfield (fachadas e ícones)" || echo "nada a commitar"
+          git push origin HEAD:art-fetch
