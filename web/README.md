@@ -75,3 +75,14 @@ Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ra
 - **Ícones**: atlas 4×4 (`src/arte/icones.webp`) usado na mochila, nos slots de arma, nos itens de cura, no botão da mochila e no aviso "Pegar ...". Armas novas (Pioneiro, Corvo, Ceifador) usam o ícone da classe (pistola, sniper, fuzil); a granada mantém o símbolo "●".
 - As imagens entram no HTML como data URL (o jogo continua sendo um único arquivo offline, ~1,2 MB).
 - Origem: duas folhas geradas (`nano_banana_2_1`), baixadas por GitHub Actions para a branch `art-fetch` e recortadas com script (remoção de fundo, preenchimento do interior, grade 128 px).
+
+## Versão 0.4.0 (Mira)
+- **Mira dinâmica** (`src/xhair.js`): os quatro traços abrem conforme o espalhamento real da arma (correndo, no ar, agachado, escopeta, recuo ao atirar). Mesma regra do `combat.js`.
+- **Mira vermelha**: a cada 70 ms o jogo traça o mesmo raio do tiro; se há um inimigo antes de qualquer parede, a mira fica vermelha.
+- **Marcadores**: X branco no acerto, laranja na cabeça, vermelho no abate, com o número do dano saindo da mira. Anel de progresso ao recarregar.
+- **Luneta do sniper** com retículo de pontos (mil-dots) e leve balanço. A mira do HUD some enquanto a luneta está ligada.
+- **Configurações › Mira**: estilo (cruz, cruz e ponto, ponto, círculo), 6 cores, tamanho, opacidade, mira dinâmica, mira vermelha e marcador de acerto, com prévia ao vivo. Vale na hora, inclusive pausado na partida.
+- **Precisão**: tiros, acertos e tiros na cabeça contados por partida; aparecem no resultado e no perfil.
+- Granada com ícone vetorial próprio.
+- Pendente: a folha de ícones nova da Higgsfield (revólver, DMR, LMG, granada, veículos, munição, moeda) está gerada na conta, mas ainda não foi baixada para o projeto.
+

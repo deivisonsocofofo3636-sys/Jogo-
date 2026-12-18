@@ -101,7 +101,7 @@ export class Match {
     if (best) dir.set(dir.x + (best[0] - dir.x) * 0.4, dir.y + (best[1] - dir.y) * 0.4, dir.z + (best[2] - dir.z) * 0.4).normalize();
   }
   recoilKick(d) { this.pc.kick(d); }
-  hitMarker(h) { this.hud.hitMarker(h.kill ? 'kill' : h.head ? 'head' : 'hit'); Audio.play(h.kill ? 'kill' : h.head ? 'head' : 'hit'); }
+  hitMarker(h) { this.hud.hitMarker(h.kill ? 'kill' : h.head ? 'head' : 'hit', h.dmg); Audio.play(h.kill ? 'kill' : h.head ? 'head' : 'hit'); }
 
   onDamage(victim, src, dmg, head) {
     if (victim.isPlayer) { this.hud.damaged(src ? Math.atan2(src.pos.x - victim.pos.x, src.pos.z - victim.pos.z) : null, dmg); if (!victim._hs || this.time - victim._hs > 0.25) { Audio.play('hurt'); victim._hs = this.time; } }
@@ -139,8 +139,8 @@ export class Match {
     const coins = Math.round((15 + p.kills * 18 + (win ? 160 : place <= 3 ? 70 : place <= 5 ? 35 : 0) + mins * 4) * fz);
     SAVE.coins += coins; SAVE.stats.matches++; if (win) SAVE.stats.wins++; SAVE.stats.kills += p.kills; SAVE.stats.best = SAVE.stats.best ? Math.min(SAVE.stats.best, place) : place; save();
     Audio.engine(false, 0); Audio.wind(0); Audio.rain(0); Audio.play(win ? 'win' : 'lose');
-    const total = this.botCount + 1, pr = recordMatch({ win, place, total, kills: p.kills, dmg: p.dmgDealt, time: this.time, nades: p.nadeKills });
-    this.app.onMatchEnd({ win, place, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, coins, total, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins });
+    const total = this.botCount + 1, pr = recordMatch({ win, place, total, kills: p.kills, dmg: p.dmgDealt, time: this.time, nades: p.nadeKills, shots: p.shots, hits: p.hits, heads: p.heads });
+    this.app.onMatchEnd({ win, place, acc: p.shots ? Math.round((p.hits / p.shots) * 100) : null, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, coins, total, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins });
   }
 
   // ---- visuais ----

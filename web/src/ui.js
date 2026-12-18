@@ -4,6 +4,7 @@ import { SAVE, save, resetSave } from './storage.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { fmtTime } from './util.js';
+import { XH_STYLES, XH_COLORS, XH_HTML, applyXhair } from './xhair.js';
 import { levelInfo, ensureMissions, claimMission, POOL } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
@@ -144,7 +145,7 @@ export class UI {
     }).join('');
     const hist = (SAVE.history || []).slice(0, 8).map((h) => `<div><b class="${h.win ? 'w' : ''}">${h.win ? '★ 1º' : '#' + h.place}</b><span>${h.total} jogadores · ${h.kills} ${h.kills === 1 ? 'abate' : 'abates'}</span><small>${fmtTime(h.time)}</small></div>`).join('') || '<small style="color:var(--mut)">Nenhuma partida ainda. Jogue para registrar o histórico.</small>';
     el.innerHTML = `<div class="pcol"><div class="pcard"><div class="lvl"><div class="big">NV ${L.lvl}</div><div style="flex:1"><small>${SAVE.name} · ${L.cur} / ${L.need} XP para o nível ${L.lvl + 1}</small><div class="xpbar"><i style="width:${(L.cur / L.need) * 100}%"></i></div></div></div></div>
-      <div class="pcard"><h4>ESTATÍSTICAS</h4><div class="sgrid">${cell(S.matches, 'PARTIDAS')}${cell(S.wins, 'VITÓRIAS')}${cell(S.kills, 'ABATES')}${cell(S.best ? '#' + S.best : '—', 'MELHOR POSIÇÃO')}${cell(S.dmg || 0, 'DANO TOTAL')}${cell(tm, 'TEMPO JOGADO')}</div></div></div>
+      <div class="pcard"><h4>ESTATÍSTICAS</h4><div class="sgrid">${cell(S.matches, 'PARTIDAS')}${cell(S.wins, 'VITÓRIAS')}${cell(S.kills, 'ABATES')}${cell(S.best ? '#' + S.best : '—', 'MELHOR POSIÇÃO')}${cell(S.dmg || 0, 'DANO TOTAL')}${cell(tm, 'TEMPO JOGADO')}${cell(S.shots ? Math.round((S.hits / S.shots) * 100) + '%' : '—', 'PRECISÃO')}${cell(S.heads || 0, 'NA CABEÇA')}${cell(S.shots || 0, 'TIROS')}</div></div></div>
       <div class="pcol"><div class="pcard"><h4>MISSÕES DO DIA</h4>${miss}</div><div class="pcard"><h4>ÚLTIMAS PARTIDAS</h4><div class="hist">${hist}</div></div></div>`;
     el.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', () => {
       const r = claimMission(+b.dataset.claim); if (!r) return; Audio.play('buy'); this.toast(`+${r.coins} moedas · +${r.xp} XP` + (r.up ? ` · Nível ${r.lvl}!` : '')); this.coins(); this.renderProfile(); this.refreshMenu();
@@ -161,11 +162,30 @@ export class UI {
       <div class="row-set"><div><b>Sensibilidade da câmera</b><small id="v-sens">${S.sens.toFixed(1)}×</small></div><input type="range" min="0.4" max="2.2" step="0.1" value="${S.sens}" data-rng="sens"></div>
       <div class="row-set"><div><b>Volume</b><small id="v-volume">${Math.round(S.volume * 100)}%</small></div><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-rng="volume"></div>
       ${tgl('music', 'Música', 'Trilha ambiente no menu')}${tgl('aim', 'Auxílio de mira', 'Ajuda leve ao mirar em inimigos')}${tgl('invertY', 'Inverter eixo Y', 'Inverte cima/baixo da câmera')}${tgl('fps', 'Mostrar FPS', 'Contador de quadros na partida')}
+      <div class="xh-sec"><h4>MIRA</h4>
+        <div class="xh-prevs"><div class="xh-prev"><div class="xh" id="xh-p1">${XH_HTML}</div><small>Mira</small></div><div class="xh-prev"><div class="xh" id="xh-p2">${XH_HTML}</div><small>Sobre inimigo</small></div></div>
+        <div class="row-set"><div><b>Estilo</b><small>Formato da mira</small></div><div class="seg" id="xh-style">${XH_STYLES.map(([v, t]) => `<button data-v="${v}" class="${S.xStyle === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+        <div class="row-set"><div><b>Cor</b><small>Fica vermelha sobre inimigos</small></div><div class="sws" id="xh-color">${XH_COLORS.map((c) => `<button class="sw ${S.xColor === c ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div></div>
+        <div class="row-set"><div><b>Tamanho</b><small id="v-xSize">${S.xSize.toFixed(1)}×</small></div><input type="range" min="0.6" max="2" step="0.1" value="${S.xSize}" data-xr="xSize"></div>
+        <div class="row-set"><div><b>Opacidade</b><small id="v-xOp">${Math.round(S.xOp * 100)}%</small></div><input type="range" min="0.3" max="1" step="0.05" value="${S.xOp}" data-xr="xOp"></div>
+        ${tgl('xDyn', 'Mira dinâmica', 'Abre ao correr, pular e atirar, como o espalhamento real da arma')}${tgl('xEnemy', 'Mira vermelha', 'Muda de cor quando há um inimigo sob a mira')}${tgl('xHit', 'Marcador de acerto', 'X ao acertar e número do dano')}
+      </div>
       <div class="keys"><h4>TECLADO E MOUSE</h4><dl>${[['Mover', 'W A S D'], ['Correr', 'Shift'], ['Pular / saltar / paraquedas', 'Espaço'], ['Agachar', 'C ou Ctrl'], ['Atirar', 'Botão esquerdo'], ['Mirar (segurar)', 'Botão direito'], ['Recarregar', 'R'], ['Trocar de arma', '1, 2 ou roda'], ['Pegar item / veículo', 'E ou F'], ['Curar automático', 'Q'], ['Atadura, kit, energia', '3, 4, 5'], ['Granada', 'G'], ['Mochila', 'Tab ou I'], ['Mapa', 'M'], ['Câmera do avião', 'T'], ['Freio de mão (veículo)', 'Espaço'], ['Pausar', 'Esc']].map(([a, k]) => `<div><dt>${a}</dt><dd>${k}</dd></div>`).join('')}</dl></div>
       <div class="row-set"><div><b>Apagar progresso</b><small>Zera moedas, roupas e estatísticas</small></div><button class="btn danger small" id="btn-reset">APAGAR</button></div>`;
     el.querySelectorAll('[data-tgl]').forEach((t) => t.addEventListener('click', () => { const k = t.dataset.tgl; S[k] = !S[k]; t.classList.toggle('on', S[k]); save(); Audio.play('click'); if (k === 'music') Audio.music(S.music && this.cur !== 'game'); if (this.app.match) this.app.match.aimAssist = S.aim; }));
     el.querySelectorAll('[data-seg]').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S[g.dataset.seg] = b.dataset.v; g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); save(); Audio.play('click'); if (g.dataset.seg === 'ctrl') Input.applyMode(); else app.applyQuality(); }));
     el.querySelectorAll('[data-rng]').forEach((r) => r.addEventListener('input', () => { const k = r.dataset.rng, v = parseFloat(r.value); S[k] = v; $('v-' + k).textContent = k === 'sens' ? v.toFixed(1) + '×' : Math.round(v * 100) + '%'; if (k === 'volume') Audio.setVolume(v); save(); }));
+    // mira: prévia ao vivo e aplicação imediata no HUD
+    const xhRefresh = () => {
+      for (const id of ['xh-p1', 'xh-p2']) applyXhair($(id), S);
+      $('xh-p2').classList.toggle('on-enemy', !!S.xEnemy); if (app.hud) applyXhair(app.hud.el.cross, S);
+    };
+    xhRefresh(); clearInterval(this._xhT); this._xhK = false;
+    this._xhT = setInterval(() => { const a = $('xh-p1'); if (!a) { clearInterval(this._xhT); return; } this._xhK = !this._xhK; a.style.setProperty('--g', (S.xDyn && this._xhK ? 20 : 6) + 'px'); $('xh-p2').style.setProperty('--g', '6px'); }, 1100);
+    $('xh-style').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.xStyle = b.dataset.v; $('xh-style').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); save(); Audio.play('click'); xhRefresh(); });
+    $('xh-color').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.xColor = b.dataset.c; $('xh-color').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); save(); Audio.play('click'); xhRefresh(); });
+    el.querySelectorAll('[data-xr]').forEach((r) => r.addEventListener('input', () => { const k = r.dataset.xr, v = parseFloat(r.value); S[k] = v; $('v-' + k).textContent = k === 'xSize' ? v.toFixed(1) + '×' : Math.round(v * 100) + '%'; save(); xhRefresh(); }));
+    el.querySelectorAll('[data-tgl^="x"]').forEach((t) => t.addEventListener('click', xhRefresh));
     $('btn-reset').addEventListener('click', async () => { if (await this.confirm('Apagar progresso?', 'Isso remove moedas, itens comprados e estatísticas.')) { resetSave(); this.renderSettings(); this.toast('Progresso apagado'); this.app.menu.setLook({ char: 0, outfit: 0, chute: 0 }); } });
   }
 
@@ -179,7 +199,7 @@ export class UI {
     $('res-title').textContent = r.win ? 'VITÓRIA!' : 'ELIMINADO';
     $('res-sub').textContent = r.win ? 'Você é o último sobrevivente da Última Zona.' : `Você ficou em #${r.place} de ${r.total} jogadores.`;
     $('r-xp').textContent = '+' + r.xp + ' XP'; $('r-lvl').textContent = r.up ? `NÍVEL ${r.lvl}! +${r.lvlCoins} moedas` : `Nível ${r.lvl}`;
-    $('r-place').textContent = '#' + r.place; $('r-kills').textContent = r.kills; $('r-dmg').textContent = r.dmg; $('r-time').textContent = fmtTime(r.time); $('r-coins').textContent = '+' + r.coins;
+    $('r-place').textContent = '#' + r.place; $('r-kills').textContent = r.kills; $('r-dmg').textContent = r.dmg; $('r-time').textContent = fmtTime(r.time); $('r-acc').textContent = r.acc == null ? '—' : r.acc + '%'; $('r-coins').textContent = '+' + r.coins;
   }
 }
 

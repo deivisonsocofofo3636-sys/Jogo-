@@ -35,7 +35,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
   const w = a.weapon, d = a.wdef; if (!w || !d) return false;
   if (a.reloadT > 0 || a.fireCd > 0 || a.useT > 0) return false;
   if (w.mag <= 0) { if (a.isPlayer) { Audio.play('click'); } a.startReload(); return false; }
-  w.mag--; a.fireCd = d.rof;
+  w.mag--; a.fireCd = d.rof; if (a.isPlayer) a.shots++;
   // espalhamento: parado/agachado melhora, correndo piora
   let spread = d.spread * aimMul; if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5;
   a.char.muzzleWorld(_mz); if (a.state !== 'ground') _mz.set(a.pos.x, a.eyeY, a.pos.z);
@@ -54,7 +54,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
       const dmg = d.dmg * fall * (h.head ? 2.0 : 1);
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x, 0.3, -_d.z, 'blood');
       const done = h.actor.hurt(match, dmg, a, h.head, d.name);
-      a.dmgDealt += done; hitMsg = hitMsg ? { head: hitMsg.head || h.head, kill: !h.actor.alive } : { head: h.head, kill: !h.actor.alive };
+      a.dmgDealt += done; hitMsg = hitMsg ? { head: hitMsg.head || h.head, kill: hitMsg.kill || !h.actor.alive, dmg: hitMsg.dmg + done } : { head: h.head, kill: !h.actor.alive, dmg: done };
     } else if (t < d.range - 0.5) {
       const ty = match.world.height(_end.x, _end.z), onGround = Math.abs(_end.y - ty) < 0.8;
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x * 0.5, 0.8, -_d.z * 0.5, onGround ? 'dirt' : 'metal');
@@ -62,7 +62,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
   }
   match.fx.muzzle(_mz, d.pellets > 1 || d.rank >= 4);
   if (a.isPlayer) {
-    Audio.play(d.snd); match.recoilKick(d); if (hitMsg) match.hitMarker(hitMsg);
+    Audio.play(d.snd); match.recoilKick(d); if (hitMsg) { a.hits++; if (hitMsg.head) a.heads++; match.hitMarker(hitMsg); }
   } else {
     const dist = Math.hypot(a.pos.x - match.player.pos.x, a.pos.z - match.player.pos.z); Audio.playAt(d.snd, dist);
   }

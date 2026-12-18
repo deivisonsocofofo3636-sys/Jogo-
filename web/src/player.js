@@ -4,7 +4,7 @@ import { iconKey } from './icons.js';
 import { Input } from './input.js';
 import { SAVE } from './storage.js';
 import { stepGround, stepAir, openChute, land, SPEED } from './movement.js';
-import { shoot } from './combat.js';
+import { shoot, rayActors } from './combat.js';
 import { tryPickup, useful } from './loot.js';
 import { WEAPONS } from './config.js';
 import { VEHICLE_TYPES } from './vehicles3d.js';
@@ -17,7 +17,7 @@ const KICK = { pistol: 0.012, smg: 0.006, rifle: 0.009, shotgun: 0.05, sniper: 0
 export class PlayerController {
   constructor(m) {
     this.m = m; this.camYaw = m.plane.yaw; this.camPitch = 0; this.kickAcc = 0; this.fov = 70; this.prevFire = false; this.view = 'in'; this.killer = null;
-    this.prompt = null; this.near = null; this.nearVeh = null; this.autoT = 0; this.lastLook = 0; this.scoped = false; this.deadSpin = 0; this.shake = 0; this.cabinYaw = 0; this.cabinPitch = 0;
+    this.prompt = null; this.onTarget = false; this.scanT = 0; this.near = null; this.nearVeh = null; this.autoT = 0; this.lastLook = 0; this.scoped = false; this.deadSpin = 0; this.shake = 0; this.cabinYaw = 0; this.cabinPitch = 0;
   }
 
   kick(d) { const k = KICK[d.snd] || 0.01; this.kickAcc += k; this.camPitch += k; this.camYaw += (Math.random() - 0.5) * k * 0.7; }
@@ -33,7 +33,7 @@ export class PlayerController {
   update(dt) {
     const m = this.m, p = m.player; Input.vehicleMode = p.state === 'vehicle'; this.wheel = Input.takeWheel();
     if (!p.alive) { this.deadSpin += dt; this.camYaw += dt * 0.25; Input.consumeLook(); return; }
-    this.look(dt);
+    this.look(dt); if (p.state !== 'ground') this.onTarget = false;
     if (p.state === 'plane') this.planeCtl(dt); else if (p.state === 'fall' || p.state === 'chute') this.airCtl(dt);
     else if (p.state === 'ground') this.groundCtl(dt); else if (p.state === 'vehicle') this.vehCtl(dt);
     Audio.wind(p.state === 'fall' ? clamp(-p.vel.y / 60, 0, 1) : p.state === 'chute' ? 0.12 : 0);
@@ -58,8 +58,19 @@ export class PlayerController {
     if (agl <= 0.15 && p.state === 'fall') { openChute(p); }
   }
 
+  // Há um inimigo sob a mira? Mesmo raio do tiro, 14 vezes por segundo.
+  scanTarget(dt) {
+    this.scanT -= dt; if (this.scanT > 0) return; this.scanT = 0.07;
+    const m = this.m, p = m.player, cam = m.camera, wd = p.wdef;
+    if (!wd || p.state !== 'ground') { this.onTarget = false; return; }
+    const cp = Math.cos(this.camPitch); _a.set(-Math.sin(this.camYaw) * cp, Math.sin(this.camPitch), -Math.cos(this.camYaw) * cp);
+    const sk = (this.camDist || 3) * 0.85, ox = cam.position.x + _a.x * sk, oy = cam.position.y + _a.y * sk, oz = cam.position.z + _a.z * sk;
+    const tw = m.world.col.raycast(ox, oy, oz, _a.x, _a.y, _a.z, wd.range);
+    this.onTarget = !!rayActors(m, p, ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)).actor;
+  }
+
   groundCtl(dt) {
-    const m = this.m, p = m.player, W = m.world, I = Input, wd = p.wdef;
+    const m = this.m, p = m.player, W = m.world, I = Input, wd = p.wdef; this.scanTarget(dt);
     this.scoped = !!(I.held.scope && p.weapon && wd && wd.zoom > 1.4);
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
     const mag = Math.min(1, Math.hypot(I.mx, I.my)), dx = fx * I.my + rx * I.mx, dz = fz * I.my + rz * I.mx, l = Math.hypot(dx, dz) || 1;

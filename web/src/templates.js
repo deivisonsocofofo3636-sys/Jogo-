@@ -1,4 +1,5 @@
 // Marcação HTML das telas (menu, personalizar, loja, configurações, carregamento, HUD, resultado).
+import { XH_HTML } from './xhair.js';
 export const ICON = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
   map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
@@ -45,7 +46,7 @@ export const TEMPLATE = `
       <button class="btn" data-go="settings">${ICON.gear}<span>CONFIGURAÇÕES</span></button>
     </nav>
   </div>
-  <div class="menu-foot"><span>v0.3.2 · Arte Higgsfield</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.4.0 · Mira</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -91,7 +92,7 @@ export const TEMPLATE = `
     <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila"><span class="ico bagico" style="--ix:2;--iy:2"></span></button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="feed"></div></div>
     <div id="fps" class="g g-all"></div>
     <div id="banner"><b></b><small></small></div>
-    <div id="cross" class="g g-ground"><i></i><i></i><i></i><i></i><u id="hitm"></u></div>
+    <div id="cross" class="xh g g-ground">${XH_HTML}<q id="rld"></q><u id="hitm"></u><div id="dnum"></div></div>
     <div id="dmg"></div><div id="zonev"></div><div id="scopev"></div><div id="dmgdir"></div>
     <div class="g g-ground g-vehicle botcenter">
       <div id="vitals"><div class="bar hp"><i id="hpfill"></i><s id="arfill"></s><b id="hptxt">100</b></div><div class="bar en"><i id="enfill"></i></div></div>
@@ -121,7 +122,7 @@ export const TEMPLATE = `
 </section>
 
 <section id="s-result" class="screen"><div class="res-box"><div id="res-badge"></div><h2 id="res-title">—</h2><p id="res-sub"></p>
-  <div class="res-stats"><div><b id="r-place">#1</b><small>POSIÇÃO</small></div><div><b id="r-kills">0</b><small>ABATES</small></div><div><b id="r-dmg">0</b><small>DANO</small></div><div><b id="r-time">0:00</b><small>TEMPO</small></div></div>
+  <div class="res-stats"><div><b id="r-place">#1</b><small>POSIÇÃO</small></div><div><b id="r-kills">0</b><small>ABATES</small></div><div><b id="r-dmg">0</b><small>DANO</small></div><div><b id="r-time">0:00</b><small>TEMPO</small></div><div><b id="r-acc">—</b><small>PRECISÃO</small></div></div>
   <div class="res-coins"><span class="coin"></span><b id="r-coins">+0</b><small>moedas ganhas</small></div>
   <div class="res-xp"><b id="r-xp">+0 XP</b><small id="r-lvl"></small></div>
   <div class="res-btns"><button class="btn primary" id="r-again"><span>JOGAR NOVAMENTE</span></button><button class="btn" id="r-menu"><span>MENU PRINCIPAL</span></button></div></div></section>

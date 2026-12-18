@@ -1,4 +1,5 @@
 // Progresso e configurações salvos no aparelho (localStorage, com fallback em memória).
+import { XH_DEFAULT } from './xhair.js';
 
 const KEY = 'ultimazona.save.v1';
 
@@ -15,8 +16,8 @@ const defaults = () => ({
   xp: 0,
   history: [],
   missions: null,
-  stats: { matches: 0, wins: 0, kills: 0, best: 0, dmg: 0, time: 0, nades: 0, big: 0 },
-  settings: { quality: 'auto', ctrl: 'auto', sens: 1, volume: 0.8, music: true, fps: false, aim: true, invertY: false },
+  stats: { matches: 0, wins: 0, kills: 0, best: 0, dmg: 0, time: 0, nades: 0, big: 0, shots: 0, hits: 0, heads: 0 },
+  settings: { quality: 'auto', ctrl: 'auto', sens: 1, volume: 0.8, music: true, fps: false, aim: true, invertY: false, ...XH_DEFAULT },
 });
 
 function load() {

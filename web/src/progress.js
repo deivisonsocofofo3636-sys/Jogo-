@@ -35,7 +35,7 @@ export function ensureMissions() {
 
 // Chamado ao fim de cada partida. res: { win, place, total, kills, dmg, time, nades }
 export function recordMatch(res) {
-  const S = SAVE.stats; S.dmg = (S.dmg || 0) + Math.round(res.dmg); S.time = (S.time || 0) + Math.round(res.time); S.nades = (S.nades || 0) + res.nades; if (res.total >= 50) S.big = (S.big || 0) + 1;
+  const S = SAVE.stats; S.dmg = (S.dmg || 0) + Math.round(res.dmg); S.time = (S.time || 0) + Math.round(res.time); S.nades = (S.nades || 0) + res.nades; S.shots = (S.shots || 0) + (res.shots || 0); S.hits = (S.hits || 0) + (res.hits || 0); S.heads = (S.heads || 0) + (res.heads || 0); if (res.total >= 50) S.big = (S.big || 0) + 1;
   SAVE.history = [{ t: Date.now(), win: res.win, place: res.place, total: res.total, kills: res.kills, time: Math.round(res.time) }, ...(SAVE.history || [])].slice(0, 20);
   const f = res.total >= 50 ? 1.6 : res.total >= 25 ? 1.25 : 1;
   const xp = Math.round((20 + res.kills * 25 + (res.win ? 150 : res.place <= 3 ? 60 : res.place <= 5 ? 30 : 0) + Math.min(60, (res.time / 60) * 8)) * f);
