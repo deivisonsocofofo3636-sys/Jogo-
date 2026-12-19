@@ -7,12 +7,19 @@ const LV = ['', '#7fb2e0', '#4f86d8', '#a45bf2'];
 const halo = (c, r = 0.34) => cyl(r, r, 0.018, 16, c, 0, -0.2, 0);
 
 export function variantKey(it) {
-  return it.kind === 'weapon' ? 'w:' + it.id : it.kind === 'ammo' ? 'a:' + it.type : it.kind === 'vest' ? 'v:' + it.lvl : it.kind === 'helmet' ? 'h:' + it.lvl : 'c:' + it.id;
+  return it.kind === 'weapon' ? 'w:' + it.id : it.kind === 'ammo' ? 'a:' + it.type : it.kind === 'vest' ? 'v:' + it.lvl : it.kind === 'helmet' ? 'h:' + it.lvl : it.kind === 'att' ? 't:' + it.id : 'c:' + it.id;
 }
 
 export function itemScale(it) { return it.kind === 'weapon' ? 1 : 1.55; }
 
+function attGeo(it, color) {
+  if (it.id === 'silencer') return merge([halo(color, 0.24), cyl(0.07, 0.07, 0.34, 12, '#5b6370', 0, 0, 0, 0, 0, Math.PI / 2), cyl(0.075, 0.075, 0.04, 12, '#2a2e35', 0.17, 0, 0, 0, 0, Math.PI / 2), cyl(0.075, 0.075, 0.04, 12, '#2a2e35', -0.17, 0, 0, 0, 0, Math.PI / 2), cyl(0.074, 0.074, 0.03, 12, '#9aa3b0', 0.05, 0, 0, 0, 0, Math.PI / 2), cyl(0.074, 0.074, 0.03, 12, '#9aa3b0', -0.06, 0, 0, 0, 0, Math.PI / 2)]);
+  if (it.id === 'sight') return merge([halo(color, 0.24), box(0.3, 0.05, 0.12, '#2a2e35', 0, -0.1, 0), box(0.04, 0.2, 0.12, '#2a2e35', -0.13, 0, 0), box(0.04, 0.2, 0.12, '#2a2e35', 0.13, 0, 0), box(0.3, 0.04, 0.12, '#2a2e35', 0, 0.1, 0), box(0.22, 0.15, 0.02, '#3fe0ff', 0, 0, 0), box(0.02, 0.07, 0.025, '#ff3b3b', 0, 0, 0.012)]);
+  return merge([halo(color, 0.24), box(0.14, 0.32, 0.2, '#2a2e35', 0, 0, 0, 0, 0, 0.18), box(0.15, 0.06, 0.21, '#f2c230', 0.02, -0.12, 0, 0, 0, 0.18), box(0.15, 0.06, 0.21, '#f2c230', -0.02, 0.1, 0, 0, 0, 0.18), box(0.1, 0.05, 0.22, '#c9ced4', 0.02, 0.17, 0, 0, 0, 0.18)]);
+}
+
 export function itemGeo(it, color) {
+  if (it.kind === 'att') return attGeo(it, color);
   if (it.kind === 'weapon') return merge([weaponGeo(it.id), cyl(0.3, 0.3, 0.016, 16, color, 0, -0.14, -0.1)]);
   if (it.kind === 'ammo') {
     const c = AMMO[it.type].color, big = it.type === 'heavy', shell = it.type === 'shell', parts = [halo(color, 0.26), box(0.34, 0.17, 0.24, '#4a5238', 0, -0.08, 0), box(0.36, 0.035, 0.26, '#5f6a48', 0, 0.025, 0), box(0.345, 0.05, 0.245, c, 0, -0.1, 0), box(0.1, 0.025, 0.012, '#e8e8e0', 0, -0.07, 0.125)];

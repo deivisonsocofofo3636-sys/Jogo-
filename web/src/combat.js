@@ -17,6 +17,7 @@ export function rayActors(match, shooter, ox, oy, oz, dx, dy, dz, max) {
   let best = { t: max, actor: null, head: false };
   for (const a of match.actors) {
     if (!a.alive || a === shooter || a.state === 'plane') continue;
+    if (shooter && a.team === shooter.team) continue; // sem fogo amigo: o tiro atravessa aliados
     const ay = a.state === 'fall' ? a.pos.y - 0.3 : a.pos.y;
     const hh = a.state === 'fall' ? 0.6 : a.height, headY = a.state === 'fall' ? ay + 0.5 : ay + (a.crouch ? 1.28 : 1.6);
     const tb = rayCyl(ox, oy, oz, dx, dy, dz, a.pos.x, a.pos.z, 0.34, ay, ay + hh - 0.22);
@@ -27,7 +28,8 @@ export function rayActors(match, shooter, ox, oy, oz, dx, dy, dz, max) {
 }
 
 export function noise(match, x, z, radius, src) {
-  for (const b of match.bots) if (b.alive && b !== src && b.state === 'ground') { const d = Math.hypot(b.pos.x - x, b.pos.z - z); if (d < radius) b.ai.hear(x, z, src, d); }
+  if (src && src.ab && src.ab.quiet) radius *= src.ab.quiet;
+  for (const b of match.bots) if (b.alive && b !== src && b.state === 'ground' && !b.isZombie && !(src && b.team === src.team)) { const d = Math.hypot(b.pos.x - x, b.pos.z - z); if (d < radius) b.ai.hear(x, z, src, d); }
 }
 
 // dir normalizada; origem = olho (ou câmera para o jogador). skip = metros iniciais ignorados.
@@ -35,9 +37,10 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
   const w = a.weapon, d = a.wdef; if (!w || !d) return false;
   if (a.reloadT > 0 || a.fireCd > 0 || a.useT > 0) return false;
   if (w.mag <= 0) { if (a.isPlayer) { Audio.play('click'); } a.startReload(); return false; }
-  w.mag--; a.fireCd = d.rof; if (a.isPlayer) a.shots++;
+  const att = w.att || {}, silent = !!att.silencer;
+  if (!(match.mode.infAmmo && a.isPlayer)) w.mag--; a.fireCd = d.rof; if (a.isPlayer) a.shots++;
   // espalhamento: parado/agachado melhora, correndo piora
-  let spread = d.spread * aimMul; if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5;
+  let spread = d.spread * aimMul; if (att.sight) spread *= 0.78; if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5;
   a.char.muzzleWorld(_mz); if (a.state !== 'ground') _mz.set(a.pos.x, a.eyeY, a.pos.z);
   let hitMsg = null;
   for (let p = 0; p < d.pellets; p++) {
@@ -51,7 +54,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
     if (p < 3 || d.pellets === 1) match.fx.tracer(_mz, _end);
     if (h.actor) {
       const fall = d.pellets > 1 ? Math.max(0.15, 1 - t / d.range) : 1 - 0.3 * Math.min(1, t / d.range);
-      const dmg = d.dmg * fall * (h.head ? 2.0 : 1);
+      const dmg = d.dmg * fall * (h.head ? 2.0 : 1) * (silent ? 0.92 : 1);
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x, 0.3, -_d.z, 'blood');
       const done = h.actor.hurt(match, dmg, a, h.head, d.name);
       a.dmgDealt += done; hitMsg = hitMsg ? { head: hitMsg.head || h.head, kill: hitMsg.kill || !h.actor.alive, dmg: hitMsg.dmg + done } : { head: h.head, kill: !h.actor.alive, dmg: done };
@@ -60,13 +63,13 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x * 0.5, 0.8, -_d.z * 0.5, onGround ? 'dirt' : 'metal');
     }
   }
-  match.fx.muzzle(_mz, d.pellets > 1 || d.rank >= 4);
+  if (!silent) match.fx.muzzle(_mz, d.pellets > 1 || d.rank >= 4);
   if (a.isPlayer) {
-    Audio.play(d.snd); match.recoilKick(d); if (hitMsg) { a.hits++; if (hitMsg.head) a.heads++; match.hitMarker(hitMsg); }
+    Audio.play(d.snd, silent ? 0.3 : 1); match.recoilKick(d); if (hitMsg) { a.hits++; if (hitMsg.head) a.heads++; match.hitMarker(hitMsg); }
   } else {
-    const dist = Math.hypot(a.pos.x - match.player.pos.x, a.pos.z - match.player.pos.z); Audio.playAt(d.snd, dist);
+    const dist = Math.hypot(a.pos.x - match.player.pos.x, a.pos.z - match.player.pos.z); Audio.playAt(d.snd, silent ? dist * 3 : dist);
   }
-  noise(match, a.pos.x, a.pos.z, NOISE[d.snd] || 100, a);
+  noise(match, a.pos.x, a.pos.z, (NOISE[d.snd] || 100) * (silent ? 0.3 : 1), a);
   a.recoil = 1;
   if (w.mag <= 0 && a.ammo[d.ammo] > 0) a.startReload();
   return true;

@@ -86,3 +86,14 @@ Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ra
 - Granada com ícone vetorial próprio.
 - Pendente: a folha de ícones nova da Higgsfield (revólver, DMR, LMG, granada, veículos, munição, moeda) está gerada na conta, mas ainda não foi baixada para o projeto.
 
+
+## Versão 0.5.0 (Modos, baús e personagens)
+- **Cinco modos** (seletor no menu, `src/modes.js`): Battle Royale (10/25/50), Esquadrão 4x4 (você + 3 aliados com IA contra um time inimigo; fogo amigo não existe), Zumbis (noite, ondas com mais inimigos e suprimentos entre ondas), Campo de Treino (alvos que não morrem, arsenal completo, veículos, munição infinita, estatísticas com botão ZERAR) e Modo Livre (explorar, saquear e dirigir com ciclo de dia e noite).
+- **Baús, cofres e suprimentos aéreos** (`src/crates.js`): baús nos prédios (1,4 s para abrir), cofres nas cidades (4 s, arma rara e colete/capacete nível 3) e suprimentos que caem de paraquedas com feixe vermelho (2,5 s). Abrir exige ficar perto; se você se afastar ou levar dano, cancela. Bots também vão atrás deles.
+- **Acessórios**: silenciador (menos dano, sem clarão, tiro quase inaudível para bots), mira (zoom e menos espalhamento) e carregador estendido (+50%). Aparecem no chão, entram na arma equipada e voltam ao chão se a arma for trocada.
+- **Habilidades de personagem**: Corrida Tática, Passo Sombrio, Pele de Ferro e Mãos Rápidas.
+- **Emotes**: dançar, acenar, comemorar e pose forte (roda no botão de rosto, tecla B ou 6–9); mexer-se, atirar ou pular cancela.
+- **Bússola** no topo com rumo, zona, destino marcado e suprimentos.
+- **Noite**: o céu agora vai do dia ao pôr do sol e à noite, com luar e estrelas (Zumbis e Modo Livre).
+- **Conquistas** (19), **ranking local** (top 10 por modo), **Cofre** do menu (prêmio grátis a cada 20 h e cofre reforçado por 150 moedas) e missões novas de Esquadrão e Zumbis.
+- Limitações: bots não usam veículos nem se escondem atrás de cobertura; o jogo não foi testado em celular de verdade (só em navegador de teste com GPU por software).

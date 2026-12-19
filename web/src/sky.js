@@ -21,6 +21,8 @@ const KEYS = [
   { sunEl: 58, sun: '#fff1d0', sunI: 2.5, top: '#2373e8', hor: '#9fd6ff', hemiS: '#a6d0ff', hemiG: '#8fa24e', hemiI: 1.4, fog: '#a4d3fa' },
   { sunEl: 34, sun: '#ffd8a0', sunI: 2.4, top: '#3a6ed6', hor: '#ffd2a0', hemiS: '#a8c4f4', hemiG: '#9a8248', hemiI: 1.25, fog: '#f4d0a4' },
   { sunEl: 12, sun: '#ff8a3c', sunI: 2.1, top: '#4a3cb0', hor: '#ff9658', hemiS: '#a094e0', hemiG: '#80584a', hemiI: 1.1, fog: '#f4945c' },
+  // noite (t de 1 a 2): a "luz do sol" vira luar azulado
+  { sunEl: 32, sun: '#86a0ff', sunI: 0.6, top: '#050a1e', hor: '#18244e', hemiS: '#4a5ea0', hemiG: '#1d2540', hemiI: 0.72, fog: '#0d1632' },
 ];
 
 export class Sky {
@@ -41,6 +43,11 @@ export class Sky {
     this.sunDir = new THREE.Vector3();
     this.clouds = [];
     this.az = az; this.t = -1; this.dim = 1; this.gray = 0;
+    // estrelas (só aparecem à noite)
+    const sp = [], N = 420; for (let i = 0; i < N; i++) { const y = 0.06 + Math.random() * 0.94, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - y * y); sp.push(Math.cos(a) * r, y, Math.sin(a) * r); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    this.stars.frustumCulled = false; this.stars.renderOrder = -9; this.stars.scale.setScalar(2300); this.stars.visible = false; scene.add(this.stars);
     this.setTime(0);
   }
 
@@ -64,10 +71,13 @@ export class Sky {
   }
 
   setTime(t) {
-    t = clamp(t, 0, 1);
+    t = clamp(t, 0, 2);
     if (Math.abs(t - this.t) < 0.002) return;
     this.t = t;
-    const f = t * 2, i = Math.min(1, Math.floor(f)), k = f - i, a = KEYS[i], b = KEYS[i + 1];
+    // 0..1 = tarde → pôr do sol (2 trechos); 1..2 = pôr do sol → noite
+    const f = t <= 1 ? t * 2 : 2 + (t - 1), i = Math.min(2, Math.floor(f)), k = f - i, a = KEYS[i], b = KEYS[i + 1];
+    const nd = clamp(f - 2, 0, 1), dk = 1 - 0.9 * nd;
+    this.stars.visible = nd > 0.25; this.stars.material.opacity = clamp((nd - 0.25) * 1.6, 0, 1) * (1 - this.gray * 0.8);
     const mix = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), k);
     const el = lerp(a.sunEl, b.sunEl, k) * Math.PI / 180, az = this.az;
     this.sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
@@ -75,15 +85,16 @@ export class Sky {
     this.sun.color.copy(mix(a.sun, b.sun)); this.sun.intensity = lerp(a.sunI, b.sunI, k) * dim;
     this.hemi.color.copy(mix(a.hemiS, b.hemiS)); this.hemi.groundColor.copy(mix(a.hemiG, b.hemiG)); this.hemi.intensity = lerp(a.hemiI, b.hemiI, k) * (1 - (1 - dim) * 0.45);
     const u = this.dome.material.uniforms;
-    u.uTop.value.copy(mix(a.top, b.top)).lerp(GRAY_TOP, gr); u.uHorizon.value.copy(mix(a.hor, b.hor)).lerp(GRAY_HOR, gr); u.uGround.value.copy(mix(a.hor, b.hor)).lerp(GRAY_HOR, gr).multiplyScalar(0.55);
+    const gT = GRAY_TOP.clone().multiplyScalar(dk), gH = GRAY_HOR.clone().multiplyScalar(dk), gF = GRAY_FOG.clone().multiplyScalar(dk);
+    u.uTop.value.copy(mix(a.top, b.top)).lerp(gT, gr); u.uHorizon.value.copy(mix(a.hor, b.hor)).lerp(gH, gr); u.uGround.value.copy(mix(a.hor, b.hor)).lerp(gH, gr).multiplyScalar(0.55);
     u.uSun.value.copy(mix(a.sun, b.sun)).multiplyScalar(1 - gr); u.uSunDir.value.copy(this.sunDir);
-    this.scene.fog.color.copy(mix(a.fog, b.fog)).lerp(GRAY_FOG, gr);
+    this.scene.fog.color.copy(mix(a.fog, b.fog)).lerp(gF, gr);
     this.sunColor = this.sun.color;
   }
 
   // Mantém sol/sombras e domo centrados na câmera/jogador.
   follow(camPos, focus, dt) {
-    this.dome.position.copy(camPos);
+    this.dome.position.copy(camPos); this.stars.position.copy(camPos);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sunDir, 160);
     if (this.sun.castShadow) { // estabiliza sombras (snap a texels)

@@ -6,7 +6,9 @@ import { SAVE } from './storage.js';
 import { stepGround, stepAir, openChute, land, SPEED } from './movement.js';
 import { shoot, rayActors } from './combat.js';
 import { tryPickup, useful } from './loot.js';
-import { WEAPONS } from './config.js';
+import { WEAPONS, EMOTES } from './config.js';
+import { CRATE_NAME } from './crates.js';
+import { save } from './storage.js';
 import { VEHICLE_TYPES } from './vehicles3d.js';
 import { Audio } from './audio.js';
 import { clamp, lerp } from './util.js';
@@ -24,7 +26,7 @@ export class PlayerController {
 
   look(dt) {
     const L = Input.consumeLook(); this.L = L; if (L.x || L.y) this.lastLook = this.m.time;
-    const zoom = this.scoped ? this.m.player.wdef.zoom : 1, sens = Input.lookScale * Input.sens / (zoom > 1 ? zoom * 0.7 : 1);
+    const zoom = this.scoped ? this.m.player.zoom : 1, sens = Input.lookScale * Input.sens / (zoom > 1 ? zoom * 0.7 : 1);
     this.camYaw -= L.x * sens; this.camPitch -= L.y * sens * (SAVE.settings.invertY ? -1 : 1);
     this.camPitch = clamp(this.camPitch, -1.3, 1.15);
     if (this.kickAcc > 0) { const r = Math.min(this.kickAcc, dt * 0.22); this.kickAcc -= r; this.camPitch -= r * 0.8; }
@@ -32,7 +34,7 @@ export class PlayerController {
 
   update(dt) {
     const m = this.m, p = m.player; Input.vehicleMode = p.state === 'vehicle'; this.wheel = Input.takeWheel();
-    if (!p.alive) { this.deadSpin += dt; this.camYaw += dt * 0.25; Input.consumeLook(); return; }
+    if (!p.alive) { this.deadSpin += dt; const sp = m.spectate; if (sp && sp.alive) { const d = Math.atan2(Math.sin(sp.yaw - this.camYaw), Math.cos(sp.yaw - this.camYaw)); this.camYaw += d * Math.min(1, dt * 1.5); this.camPitch += (-0.2 - this.camPitch) * Math.min(1, dt * 2); } else this.camYaw += dt * 0.25; Input.consumeLook(); return; }
     this.look(dt); if (p.state !== 'ground') this.onTarget = false;
     if (p.state === 'plane') this.planeCtl(dt); else if (p.state === 'fall' || p.state === 'chute') this.airCtl(dt);
     else if (p.state === 'ground') this.groundCtl(dt); else if (p.state === 'vehicle') this.vehCtl(dt);
@@ -71,12 +73,17 @@ export class PlayerController {
 
   groundCtl(dt) {
     const m = this.m, p = m.player, W = m.world, I = Input, wd = p.wdef; this.scanTarget(dt);
-    this.scoped = !!(I.held.scope && p.weapon && wd && wd.zoom > 1.4);
+    this.scoped = !!(I.held.scope && p.weapon && wd && p.zoom > 1.4);
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
-    const mag = Math.min(1, Math.hypot(I.mx, I.my)), dx = fx * I.my + rx * I.mx, dz = fz * I.my + rz * I.mx, l = Math.hypot(dx, dz) || 1;
+    const mag = p.emote ? 0 : Math.min(1, Math.hypot(I.mx, I.my)), dx = fx * I.my + rx * I.mx, dz = fz * I.my + rz * I.mx, l = Math.hypot(dx, dz) || 1;
     if (I.pressed('crouch')) p.crouch = !p.crouch;
+    // emotes: roda (botão/B) e atalhos 6-9; qualquer movimento, tiro ou pulo interrompe
+    if (I.pressed('emote')) m.hud.toggleEmotes();
+    for (let i = 0; i < EMOTES.length; i++) if (I.pressed('emote' + i)) this.startEmote(i);
+    if (I.pressed('trainReset') && m.logic.reset) m.logic.reset();
+    if (p.emote) { p.emoteT += dt; if (Math.hypot(I.mx, I.my) > 0.25 || I.held.fire || I.pressed('jump') || p.emoteT > 4.2 || p.useT > 0) p.emote = null; }
     const sprint = I.sprinting && I.my > 0.25 && p.energy > 5 && !p.crouch && !this.scoped && p.useT <= 0 && !I.held.fire;
-    let sp = p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.run; if (p.boost > 0) sp *= 1.08; if (p.useT > 0 || this.scoped) sp *= 0.55; if (p.reloadT > 0) sp *= 0.85;
+    let sp = p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.run; if (p.boost > 0) sp *= 1.08; if (p.ab.spd) sp *= p.ab.spd; if (p.useT > 0 || this.scoped) sp *= 0.55; if (p.reloadT > 0) sp *= 0.85; if (p.opening) sp *= 0.3;
     if (p.crouch && sprint) p.crouch = false;
     stepGround(m, p, (dx / l) * sp * mag, (dz / l) * sp * mag, dt, I.pressed('jump') && !p.crouch);
     p.yaw = this.camYaw; p.pitch = clamp(this.camPitch, -1.1, 1.0);
@@ -96,8 +103,15 @@ export class PlayerController {
     for (const it of list) if (useful(p, it) && (!best || it.d < best.d)) best = it;
     this.near = best;
     if (this.autoT <= 0) { this.autoT = 0.15; for (const it of list) if (it.d < 1.4 && it.kind !== 'weapon' && useful(p, it)) tryPickup(p, it, m.loot, true); else if (it.d < 1.4 && it.kind === 'weapon' && (!p.weapons[0] || !p.weapons[1])) tryPickup(p, it, m.loot, true); }
-    this.prompt = this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color, ico: iconKey(best) } : null;
-    if (I.pressed('interact') || I.pressed('vehicle')) { if (this.nearVeh) { m.enterVehicle(p, this.nearVeh); Audio.play('click'); } else if (best) tryPickup(p, best, m.loot, false); }
+    const C = m.crates; this.nearCrate = !p.opening && C ? C.nearest(p.pos.x, p.pos.z, 2.6, p) : null; const nc = this.nearCrate, op = p.opening;
+    this.prompt = op ? { text: `Abrindo ${CRATE_NAME[op.kind]}… ${Math.round((op.prog / op.hold) * 100)}%`, kind: 'crate', color: '#f5c542' } : this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : nc ? { text: `Abrir ${CRATE_NAME[nc.kind]} (${nc.hold} s)`, kind: 'crate', color: '#f5c542' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color, ico: iconKey(best) } : null;
+    if (I.pressed('interact') || I.pressed('vehicle')) { if (op) { /* já abrindo */ } else if (this.nearVeh) { m.enterVehicle(p, this.nearVeh); Audio.play('click'); } else if (nc) C.startOpen(nc, p); else if (best) tryPickup(p, best, m.loot, false); }
+  }
+
+  startEmote(i) {
+    const m = this.m, p = m.player; m.hud.toggleEmotes(false);
+    if (p.state !== 'ground' || p.useT > 0 || p.opening || p.emote) return false;
+    p.emote = EMOTES[i].id; p.emoteT = 0; p.reloadT = 0; this.scoped = false; Audio.play('click'); SAVE.stats.emotes = (SAVE.stats.emotes || 0) + 1; save(); m.onAch(); return true;
   }
 
   throwGrenade() {
@@ -148,11 +162,11 @@ export class PlayerController {
       if (p.state === 'fall') { pivot.set(p.pos.x, p.pos.y + 0.5, p.pos.z); dist = 7.5; fovT = 72 + clamp(-p.vel.y / 55, 0, 1) * 12; }
       else if (p.state === 'chute') { pivot.set(p.pos.x, p.pos.y + 2.2, p.pos.z); dist = 10; fovT = 68; }
       else if (p.state === 'vehicle') { pivot.set(p.pos.x, p.pos.y + 1.7, p.pos.z); dist = 8.5; fovT = 70 + clamp(Math.abs(p.vehicle.speed) / 30, 0, 1) * 8; }
-      else if (!p.alive) { pivot.set(p.pos.x, p.pos.y + 1.0, p.pos.z); dist = 5.5; fovT = 62; }
+      else if (!p.alive) { const sp = m.spectate && m.spectate.alive ? m.spectate : null; pivot.set((sp || p).pos.x, (sp || p).pos.y + (sp ? 1.7 : 1.0), (sp || p).pos.z); dist = sp ? 4.8 : 5.5; fovT = 62; }
       else {
         const rx = Math.cos(yaw), rz = -Math.sin(yaw), sh = this.scoped ? 0.35 : 0.55;
         pivot.set(p.pos.x + rx * sh, p.pos.y + (p.crouch ? 1.2 : 1.6), p.pos.z + rz * sh);
-        dist = this.scoped ? 1.4 : p.crouch ? 3.0 : 3.5; fovT = this.scoped ? 68 / p.wdef.zoom : 66 + (p.speed > 6.5 ? 4 : 0);
+        dist = this.scoped ? 1.4 : p.crouch ? 3.0 : 3.5; fovT = this.scoped ? 68 / p.zoom : 66 + (p.speed > 6.5 ? 4 : 0);
         this.camDist = dist;
       }
       const t = W.col.raycast(pivot.x, pivot.y, pivot.z, -_a.x, -_a.y, -_a.z, dist); if (t < dist) dist = Math.max(0.45, t - 0.3);

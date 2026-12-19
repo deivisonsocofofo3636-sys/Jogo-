@@ -1,7 +1,7 @@
 // Última Zona — ponto de entrada: renderizador, carregamento, loop principal e ciclo de vida da partida.
 import * as THREE from 'three';
 import { TEMPLATE } from './templates.js';
-import { QUALITY } from './config.js';
+import { QUALITY, MODES } from './config.js';
 import { SAVE } from './storage.js';
 import { Input } from './input.js';
 import { setupIcons } from './icons.js';
@@ -92,7 +92,7 @@ const app = {
     $('bag-close').addEventListener('click', () => this.hud.closeOverlays());
     $('p-resume').addEventListener('click', () => { Audio.play('click'); this.hud.closeOverlays(); });
     $('p-settings').addEventListener('click', () => { Audio.play('click'); this.ui.openSettingsOver(); });
-    $('p-quit').addEventListener('click', async () => { Audio.play('click'); if (await this.ui.confirm('Sair da partida?', 'Você perde o progresso desta partida e não ganha moedas.')) this.toMenu(); });
+    $('p-quit').addEventListener('click', async () => { Audio.play('click'); { const mm = this.match; if (await this.ui.confirm(mm && mm.mode.revive ? 'Voltar ao menu?' : 'Sair da partida?', mm ? mm.logic.quitText() : '')) this.toMenu(); } });
     // ponte com o app Android (botão Voltar e pausa ao sair do app)
     window.__back = () => {
       if (this.ui.settingsOver) { this.ui.closeSettingsOver(); return true; }
@@ -146,7 +146,8 @@ const app = {
       if (first) await this.initGame((p, t) => this.ui.loading(p, t));
       this.ui.loading(0.84, 'Reiniciando a ilha'); await frame();
       if (this.match) { this.match.dispose(); this.match = null; }
-      const m = new Match(this, Math.max(1, (SAVE.matchSize || 10) - 1)); this.hud.attach(m); m.start(); this.match = m;
+      const md = MODES[SAVE.mode] || MODES.br, bots = md.id === 'br' ? Math.max(1, (SAVE.matchSize || 10) - 1) : md.bots || 0;
+      const m = new Match(this, bots, md.id); this.hud.attach(m); m.start(); this.match = m;
       this.ui.loading(0.93, 'Compilando shaders'); await frame();
       this.resize(); m.update(0.016); this.updateFog(1);
       try { this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); } catch (e) { /* ok */ }

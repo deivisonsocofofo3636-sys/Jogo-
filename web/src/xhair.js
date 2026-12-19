@@ -18,7 +18,7 @@ export function applyXhair(el, S) {
 // Espalhamento angular (rad) do próximo tiro. Mesma regra do combate: parado e agachado fecha, correndo e no ar abre.
 export function spreadRad(p, scoped) {
   const d = p.wdef; if (!d) return 0.01;
-  let s = d.spread * (scoped ? 0.4 : 1);
+  let s = d.spread * (scoped ? 0.4 : 1) * (p.weapon && p.weapon.att && p.weapon.att.sight ? 0.78 : 1);
   if (p.crouch) s *= 0.65; if (p.speed > 5.5) s *= 1.6; else if (p.speed > 0.5) s *= 1.2; if (!p.onGround) s *= 2.5;
   return s;
 }

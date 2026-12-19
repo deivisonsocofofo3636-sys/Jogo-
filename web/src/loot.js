@@ -1,6 +1,6 @@
 // Loot no chão: geração por região, renderização instanciada, coleta e queda de itens.
 import * as THREE from 'three';
-import { WEAPONS, AMMO, ARMOR, CONSUMABLES, RARITY } from './config.js';
+import { WEAPONS, AMMO, ARMOR, CONSUMABLES, RARITY, ATTACH } from './config.js';
 import { Audio } from './audio.js';
 import { variantKey, itemGeo, itemScale } from './items3d.js';
 
@@ -12,24 +12,27 @@ export function itemName(it) {
   if (it.kind === 'ammo') return AMMO[it.type].name + ' x' + it.n;
   if (it.kind === 'vest') return ARMOR.vest[it.lvl].name;
   if (it.kind === 'helmet') return ARMOR.helmet[it.lvl].name;
+  if (it.kind === 'att') return ATTACH[it.id].name;
   return CONSUMABLES[it.id].name + (it.n > 1 ? ' x' + it.n : '');
 }
 export function itemColor(it) {
   if (it.kind === 'weapon') return RARITY[WEAPONS[it.id].rarity].color;
   if (it.kind === 'ammo') return AMMO[it.type].color;
   if (it.kind === 'vest' || it.kind === 'helmet') return ['', '#7fb2e0', '#4f86d8', '#a45bf2'][it.lvl];
+  if (it.kind === 'att') return ATTACH[it.id].color;
   return CONSUMABLES[it.id].color;
 }
 
 export function rollItem(r, tier) {
   const x = r();
-  if (x < 0.3) {
+  if (x < 0.28) {
     const y = r() * (1 + tier), rar = y > 1.55 + (1 - tier) * 0.4 ? 2 : y > 0.85 ? 1 : 0, list = WLIST[rar];
     return { kind: 'weapon', id: list[Math.floor(r() * list.length)] };
   }
-  if (x < 0.56) { const t = r(), type = t < 0.34 ? 'light' : t < 0.64 ? 'medium' : t < 0.86 ? 'shell' : 'heavy'; return { kind: 'ammo', type, n: AMMO[type].pack }; }
-  if (x < 0.66) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'vest', lvl: l }; }
-  if (x < 0.75) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'helmet', lvl: l }; }
+  if (x < 0.52) { const t = r(), type = t < 0.34 ? 'light' : t < 0.64 ? 'medium' : t < 0.86 ? 'shell' : 'heavy'; return { kind: 'ammo', type, n: AMMO[type].pack }; }
+  if (x < 0.61) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'vest', lvl: l }; }
+  if (x < 0.69) { const l = r() < 0.6 - tier * 0.2 ? 1 : r() < 0.7 ? 2 : 3; return { kind: 'helmet', lvl: l }; }
+  if (x < 0.77) return { kind: 'att', id: ['silencer', 'sight', 'mag'][Math.floor(r() * 3)] };
   const t = r();
   if (t < 0.4) return { kind: 'cons', id: 'bandage', n: 3 };
   if (t < 0.54) return { kind: 'cons', id: 'medkit', n: 1 };
@@ -121,9 +124,10 @@ export function tryPickup(a, it, loot, auto) {
     const slot = a.giveWeapon(it.id);
     if (slot >= 0) ok = true;
     else if (!auto) { // troca a arma atual
-      const old = a.swapWeapon(a.cur, it.id); loot.remove(it); if (old) loot.spawn({ kind: 'weapon', id: old.id }, a.pos.x + 0.8, a.pos.z + 0.8, a.pos.y); return true;
+      const old = a.swapWeapon(a.cur, it.id); loot.remove(it); dropWeapon(loot, old, a.pos.x + 0.8, a.pos.z + 0.8, a.pos.y); return true;
     }
-  } else if (it.kind === 'ammo') ok = a.addAmmo(it.type, it.n) > 0;
+  } else if (it.kind === 'att') ok = a.attach(it.id);
+  else if (it.kind === 'ammo') ok = a.addAmmo(it.type, it.n) > 0;
   else if (it.kind === 'vest') { if (it.lvl > a.vest) { a.setVest(it.lvl); ok = true; } }
   else if (it.kind === 'helmet') { if (it.lvl > a.helmet) { a.setHelmet(it.lvl); ok = true; } }
   else if (it.kind === 'cons') ok = a.addItem(it.id, it.n) > 0;
@@ -131,8 +135,15 @@ export function tryPickup(a, it, loot, auto) {
   return ok;
 }
 
+// solta uma arma no chão; os acessórios dela viram itens separados
+export function dropWeapon(loot, w, x, z, y) {
+  if (!w) return; loot.spawn({ kind: 'weapon', id: w.id }, x, z, y);
+  let i = 0; for (const k of Object.keys(w.att || {})) if (w.att[k]) loot.spawn({ kind: 'att', id: k }, x + Math.cos(2 + i) * 0.9, z + Math.sin(2 + i++) * 0.9, y);
+}
+
 export function useful(a, it) {
   if (it.kind === 'weapon') return true;
+  if (it.kind === 'att') return a.canAttach(it.id);
   if (it.kind === 'ammo') return a.ammo[it.type] < AMMO[it.type].max;
   if (it.kind === 'vest') return it.lvl > a.vest;
   if (it.kind === 'helmet') return it.lvl > a.helmet;

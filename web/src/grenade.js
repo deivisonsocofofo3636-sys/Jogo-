@@ -74,6 +74,7 @@ export class Grenades {
     if (m.pc) m.pc.shake = Math.max(m.pc.shake || 0, clamp(1 - dp / 45, 0, 1));
     for (const a of m.actors) {
       if (!a.alive || a.state === 'plane') continue;
+      if (g.by && a !== g.by && a.team === g.by.team) continue;
       const cy = a.pos.y + (a.state === 'vehicle' ? 1.0 : a.crouch ? 0.7 : 1.0), dx = a.pos.x - g.x, dy = cy - g.y, dz = a.pos.z - g.z, d = Math.hypot(dx, dy, dz);
       if (d > RADIUS) continue;
       if (d > 2.2) { const t = W.col.raycast(g.x, g.y + 0.2, g.z, dx / d, dy / d, dz / d, d); if (t < d - 0.7) continue; }

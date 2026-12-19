@@ -67,6 +67,13 @@ function ik(sh, el, target, pole) {
   el.quaternion.setFromUnitVectors(DOWN, _f);
 }
 
+// Zumbi: material esverdeado compartilhado
+let _zmat = null;
+export function zombify(char) {
+  if (!_zmat) { _zmat = vcMat().clone(); _zmat.color.set('#8fcf7a'); _zmat.emissive = new THREE.Color('#0b1a08'); }
+  char.root.traverse((o) => { if (o.isMesh) o.material = _zmat; });
+}
+
 export class Character {
   constructor(ci = 0, oi = 0) {
     this.ci = ci; this.oi = oi;
@@ -103,6 +110,29 @@ export class Character {
     if (this.weapon) { this.holder.remove(this.weapon.mesh); }
     this.weaponId = id; this.weapon = id ? (this.cache = this.cache || {})[id] || (this.cache[id] = buildWeapon(id)) : null;
     if (this.weapon) this.holder.add(this.weapon.mesh);
+  }
+
+  // Emotes: poses procedurais (braços, pernas e tronco) por t segundos
+  doEmote(id, t, hipsY) {
+    const { upper, head, armL, armR, legL, legR } = this; this.holder.visible = false;
+    const arms = (lx, lz, rx, rz, le, re) => { armL.sh.rotation.set(lx, 0, lz); armR.sh.rotation.set(rx, 0, rz); armL.el.rotation.set(0, 0, le); armR.el.rotation.set(0, 0, re); };
+    const k = Math.min(1, t * 6); // entrada suave
+    if (id === 'dance') {
+      const b = Math.sin(t * 9) * k; hipsY = 0.93 - Math.abs(b) * 0.07; upper.rotation.y = Math.sin(t * 4.5) * 0.5 * k; head.rotation.z = Math.sin(t * 4.5) * 0.18 * k;
+      arms(0, -2.4 + Math.sin(t * 9) * 0.4 * k, 0, 2.4 + Math.sin(t * 9 + Math.PI) * 0.4 * k, -0.4, 0.4);
+      legL.th.rotation.x = b * 0.5; legR.th.rotation.x = -b * 0.5; legL.sn.rotation.x = -Math.max(0, -b) * 0.9; legR.sn.rotation.x = -Math.max(0, b) * 0.9;
+    } else if (id === 'wave') {
+      upper.rotation.z = Math.sin(t * 3) * 0.04; head.rotation.z = 0.12 * k;
+      arms(0.05, -0.08, 0, 2.55 * k + (1 - k) * 0.06, 0, Math.sin(t * 9) * 0.55 * k);
+    } else if (id === 'cheer') {
+      const j = Math.abs(Math.sin(t * 5)) * k; hipsY = 0.93 + j * 0.16; upper.rotation.x = -0.1 * k;
+      arms(0, -2.65 + Math.sin(t * 10) * 0.22 * k, 0, 2.65 - Math.sin(t * 10 + 1) * 0.22 * k, -0.3, 0.3);
+      legL.th.rotation.x = -j * 0.35; legR.th.rotation.x = -j * 0.35; legL.sn.rotation.x = -j * 0.7; legR.sn.rotation.x = -j * 0.7;
+    } else { // flex
+      const pump = Math.sin(t * 6) * 0.14 * k; hipsY = 0.93 - 0.02; upper.rotation.x = 0.08 * k; head.rotation.x = -0.1 * k;
+      arms(0, -1.5 * k, 0, 1.5 * k, -1.9 * k - pump, 1.9 * k + pump); legL.th.rotation.z = -0.14 * k; legR.th.rotation.z = 0.14 * k;
+    }
+    return hipsY;
   }
 
   setArmor(vest, helmet) { this.vest.visible = vest > 0; this.helmet.visible = helmet > 0; }
@@ -150,6 +180,9 @@ export class Character {
         ik(armL.sh, armL.el, _t, _pole.set(-0.5, -1, 0.2));
       } else if (st.healing) {
         armR.sh.rotation.x = 1.25; armR.el.rotation.x = 1.4; armL.sh.rotation.x = 0.2;
+      } else if (st.zombie) { // braços esticados à frente, tronco curvado
+        armL.sh.rotation.set(1.45 + Math.sin(this.t * 2.1) * 0.08, 0, -0.08); armR.sh.rotation.set(1.45 + Math.sin(this.t * 2.1 + 1) * 0.08, 0, 0.08); armL.el.rotation.set(0.12, 0, 0); armR.el.rotation.set(0.12, 0, 0);
+        upper.rotation.x += 0.22 + (st.recoil || 0) * 0.45; head.rotation.x = 0.28; upper.rotation.z = Math.sin(ph * 0.5) * 0.06 * amp;
       } else {
         armL.sh.rotation.x = b * 0.7; armR.sh.rotation.x = a * 0.7; armL.el.rotation.x = 0.25; armR.el.rotation.x = 0.25;
         armL.sh.rotation.z = -0.06; armR.sh.rotation.z = 0.06;
@@ -188,6 +221,7 @@ export class Character {
       armL.sh.rotation.z = -0.7 * k; armR.sh.rotation.z = 0.7 * k; legL.th.rotation.z = -0.15 * k; legR.th.rotation.z = 0.15 * k;
       this.holder.visible = false;
     }
+    if (st.emote && (mode === 'ground' || mode === 'idle')) hipsY = this.doEmote(st.emote, st.emoteT || 0, hipsY);
     if (mode !== 'dead') this.deadT = 0;
     hips.position.y = hipsY;
   }

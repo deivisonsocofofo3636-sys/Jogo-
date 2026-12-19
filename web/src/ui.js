@@ -1,18 +1,19 @@
 // Telas e navegação: menu, personalizar, loja, configurações, carregamento, resultado. Transições suaves.
-import { CHARACTERS, OUTFITS, CHUTES, TIPS, QUALITY } from './config.js';
+import { CHARACTERS, OUTFITS, CHUTES, TIPS, QUALITY, MODES, MODE_LIST, ABILITIES, EMOTES } from './config.js';
 import { SAVE, save, resetSave } from './storage.js';
+import { ICON } from './templates.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { fmtTime } from './util.js';
 import { XH_STYLES, XH_COLORS, XH_HTML, applyXhair } from './xhair.js';
-import { levelInfo, ensureMissions, claimMission, POOL } from './progress.js';
+import { levelInfo, ensureMissions, claimMission, POOL, ACH, achDone, addXp } from './progress.js';
 
 const $ = (id) => document.getElementById(id);
-const ALL = ['boot', 'menu', 'custom', 'shop', 'profile', 'settings', 'loading', 'game', 'result'];
+const ALL = ['boot', 'menu', 'custom', 'shop', 'vault', 'profile', 'settings', 'loading', 'game', 'result'];
 
 export class UI {
   constructor(app) {
-    this.app = app; this.cur = null; this.stack = []; this.tab = { custom: 'char', shop: 'outfit' }; this.sel = { shop: { outfit: SAVE.outfit, chute: SAVE.chute } }; this.busy = false;
+    this.app = app; this.cur = null; this.stack = []; this.tab = { custom: 'char', shop: 'outfit', prof: 'stats', rank: 'br' }; this.sel = { shop: { outfit: SAVE.outfit, chute: SAVE.chute } }; this.busy = false;
     this.bind();
   }
 
@@ -40,15 +41,20 @@ export class UI {
     if (name === 'menu') { ms.frameFor('menu'); ms.setLook({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute }); this.refreshMenu(); }
     if (name === 'custom') { ms.frameFor('custom'); this.tab.custom = 'char'; this.renderTabs('custom'); this.renderCustom(); $('inp-name').value = SAVE.name; this.coins(); }
     if (name === 'shop') { ms.frameFor('shop'); this.sel.shop = { outfit: SAVE.outfit, chute: SAVE.chute }; this.renderTabs('shop'); this.renderShop(); this.coins(); this.dailyUI(); }
-    if (name === 'profile') { ms.frameFor('menu'); this.renderProfile(); this.coins(); }
+    if (name === 'profile') { ms.frameFor('menu'); this.tab.prof = o.tab || 'stats'; this.renderTabs('prof'); this.renderProfile(); this.coins(); }
+    if (name === 'vault') { ms.frameFor('menu'); this.renderVault(); this.coins(); }
     if (name === 'settings') this.renderSettings();
-    if (name === 'menu' || name === 'custom' || name === 'shop' || name === 'settings' || name === 'profile') this.app.setMode('menu');
+    if (name === 'menu' || name === 'custom' || name === 'shop' || name === 'settings' || name === 'profile' || name === 'vault') this.app.setMode('menu');
   }
 
   coins() { document.querySelectorAll('.coins-v,#coins').forEach((e) => (e.textContent = SAVE.coins)); }
+  modeUI() {
+    const md = MODES[SAVE.mode] || MODES.br; $('mode-name').textContent = md.name.toUpperCase(); $('mode-desc').textContent = md.desc;
+    $('sizes').style.visibility = md.sizes ? 'visible' : 'hidden'; $('btn-play').querySelector('span').textContent = md.id === 'train' || md.id === 'free' ? 'ENTRAR' : 'JOGAR';
+  }
   sizesUI() { document.querySelectorAll('#sizes button').forEach((b) => b.classList.toggle('on', +b.dataset.n === SAVE.matchSize)); }
   refreshMenu() {
-    this.sizesUI();
+    this.sizesUI(); this.modeUI();
     $('pname').textContent = SAVE.name; $('avatar').textContent = (SAVE.name[0] || 'J').toUpperCase(); this.coins();
     const n = (v, a, b) => v + ' ' + (v === 1 ? a : b); $('pstats').textContent = `Nv. ${levelInfo().lvl} · ${n(SAVE.stats.matches, 'partida', 'partidas')} · ${n(SAVE.stats.wins, 'vitória', 'vitórias')} · ${n(SAVE.stats.kills, 'abate', 'abates')}`;
   }
@@ -57,7 +63,8 @@ export class UI {
 
   bind() {
     document.addEventListener('click', (e) => {
-      const g = e.target.closest('[data-go]'); if (g) { Audio.unlock(); Audio.play('click'); this.go(g.dataset.go); return; }
+      const g = e.target.closest('[data-go]'); if (g) { Audio.unlock(); Audio.play('click'); this.go(g.dataset.go, { tab: g.dataset.tab }); return; }
+      const mp = e.target.closest('[data-mode]'); if (mp) { Audio.unlock(); Audio.play('click'); const i = MODE_LIST.indexOf(SAVE.mode), n = MODE_LIST.length; SAVE.mode = MODE_LIST[(i + +mp.dataset.mode + n * 2) % n]; save(); this.modeUI(); return; }
       if (e.target.closest('[data-back]')) { Audio.play('back'); if (this.settingsOver) this.closeSettingsOver(); else this.back(); }
     });
     $('sizes').addEventListener('click', (e) => {
@@ -69,6 +76,8 @@ export class UI {
     $('inp-name').addEventListener('keydown', (e) => e.stopPropagation());
     $('inp-name').addEventListener('focus', (e) => setTimeout(() => e.target.select(), 30));
     $('inp-name').addEventListener('blur', (e) => { e.target.value = SAVE.name; });
+    $('tabs-prof').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Audio.play('click'); this.tab.prof = b.dataset.tab; this.renderTabs('prof'); this.renderProfile(); });
+    $('btn-crate-free').addEventListener('click', () => this.openCrate(false)); $('btn-crate-buy').addEventListener('click', () => this.openCrate(true));
     for (const t of ['custom', 'shop']) $('tabs-' + t).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Audio.play('click'); this.tab[t] = b.dataset.tab; this.renderTabs(t); t === 'custom' ? this.renderCustom() : this.renderShop(); });
     $('btn-buy').addEventListener('click', () => this.buyOrEquip());
     $('btn-daily').addEventListener('click', () => this.claimDaily());
@@ -93,7 +102,9 @@ export class UI {
     const box = $('cards-custom'), tab = this.tab.custom; box.innerHTML = '';
     const ms = this.app.menu;
     ms.hideChute && ms.hideChute();
-    if (tab === 'char') CHARACTERS.forEach((c) => box.appendChild(card({ name: c.name, sub: c.role, sw: [c.skin, c.hair, OUTFITS[SAVE.outfit].jacket], sel: SAVE.char === c.id, eq: SAVE.char === c.id }, () => { SAVE.char = c.id; save(); ms.setLook({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute }); Audio.play('click'); this.renderCustom(); })));
+    const ab = ABILITIES[SAVE.char] || {}; $('ability').innerHTML = tab === 'emote' ? '<b>EMOTES</b><small>Toque para ver no seu personagem. Na partida: botão de rosto ou tecla B.</small>' : `<b>${CHARACTERS[SAVE.char].role} · ${ab.name}</b><small>${ab.desc}</small>`;
+    if (tab === 'emote') EMOTES.forEach((e, i) => box.appendChild(card({ name: e.name, sub: 'Tecla ' + (i + 6), sw: [], icon: ICON.smile, sel: false, eq: false }, () => { ms.playEmote(e.id); Audio.play('click'); })));
+    if (tab === 'char') CHARACTERS.forEach((c) => box.appendChild(card({ name: c.name, sub: ABILITIES[c.id].name, sw: [c.skin, c.hair, OUTFITS[SAVE.outfit].jacket], sel: SAVE.char === c.id, eq: SAVE.char === c.id }, () => { SAVE.char = c.id; save(); ms.setLook({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute }); Audio.play('click'); this.renderCustom(); })));
     if (tab === 'outfit') OUTFITS.forEach((o) => { const own = SAVE.ownedOutfits.includes(o.id); box.appendChild(card({ name: o.name, sub: own ? 'Desbloqueado' : 'Bloqueado', sw: [o.jacket, o.pants, o.accent], sel: SAVE.outfit === o.id, eq: SAVE.outfit === o.id, locked: !own, price: own ? 0 : o.price }, () => { if (!own) { this.toast('Compre esta roupa na Loja'); Audio.play('deny'); return; } SAVE.outfit = o.id; save(); ms.setLook({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute }); Audio.play('click'); this.renderCustom(); })); });
     if (tab === 'chute') CHUTES.forEach((c) => { const own = SAVE.ownedChutes.includes(c.id); box.appendChild(card({ name: c.name, sub: own ? 'Desbloqueado' : 'Bloqueado', sw: c.colors, sel: SAVE.chute === c.id, eq: SAVE.chute === c.id, locked: !own, price: own ? 0 : c.price }, () => { if (!own) { this.toast('Compre este paraquedas na Loja'); Audio.play('deny'); return; } SAVE.chute = c.id; save(); ms.setLook({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute, showChute: c.id }); Audio.play('click'); this.renderCustom(); })); });
     if (tab === 'chute') { ms.showChute(SAVE.chute); ms.frameFor('chute'); } else ms.frameFor('custom');
@@ -144,12 +155,47 @@ export class UI {
       return `<div class="mis ${done ? 'done' : ''}"><div class="mt"><b>${d.txt(m.g)}</b><small>${m.claimed ? 'Resgatada' : shown + ' / ' + m.g + ' · ' + m.reward + ' moedas + 40 XP'}</small><div class="xpbar"><i style="width:${pct}%"></i></div></div>${m.claimed ? '' : `<button class="btn ${done ? 'primary' : ''}" data-claim="${i}" ${done ? '' : 'disabled'}>RESGATAR</button>`}</div>`;
     }).join('');
     const hist = (SAVE.history || []).slice(0, 8).map((h) => `<div><b class="${h.win ? 'w' : ''}">${h.win ? '★ 1º' : '#' + h.place}</b><span>${h.total} jogadores · ${h.kills} ${h.kills === 1 ? 'abate' : 'abates'}</span><small>${fmtTime(h.time)}</small></div>`).join('') || '<small style="color:var(--mut)">Nenhuma partida ainda. Jogue para registrar o histórico.</small>';
-    el.innerHTML = `<div class="pcol"><div class="pcard"><div class="lvl"><div class="big">NV ${L.lvl}</div><div style="flex:1"><small>${SAVE.name} · ${L.cur} / ${L.need} XP para o nível ${L.lvl + 1}</small><div class="xpbar"><i style="width:${(L.cur / L.need) * 100}%"></i></div></div></div></div>
-      <div class="pcard"><h4>ESTATÍSTICAS</h4><div class="sgrid">${cell(S.matches, 'PARTIDAS')}${cell(S.wins, 'VITÓRIAS')}${cell(S.kills, 'ABATES')}${cell(S.best ? '#' + S.best : '—', 'MELHOR POSIÇÃO')}${cell(S.dmg || 0, 'DANO TOTAL')}${cell(tm, 'TEMPO JOGADO')}${cell(S.shots ? Math.round((S.hits / S.shots) * 100) + '%' : '—', 'PRECISÃO')}${cell(S.heads || 0, 'NA CABEÇA')}${cell(S.shots || 0, 'TIROS')}</div></div></div>
-      <div class="pcol"><div class="pcard"><h4>MISSÕES DO DIA</h4>${miss}</div><div class="pcard"><h4>ÚLTIMAS PARTIDAS</h4><div class="hist">${hist}</div></div></div>`;
+    const tab = this.tab.prof, MN = { br: 'Battle Royale', squad: 'Squad 4x4', zombie: 'Zumbi' };
+    const lvlCard = `<div class="pcard"><div class="lvl"><div class="big">NV ${L.lvl}</div><div style="flex:1"><small>${SAVE.name} · ${L.cur} / ${L.need} XP para o nível ${L.lvl + 1}</small><div class="xpbar"><i style="width:${(L.cur / L.need) * 100}%"></i></div></div></div></div>`;
+    const statsCard = `<div class="pcard"><h4>ESTATÍSTICAS</h4><div class="sgrid">${cell(S.matches, 'PARTIDAS')}${cell(S.wins, 'VITÓRIAS')}${cell(S.kills, 'ABATES')}${cell(S.best ? '#' + S.best : '—', 'MELHOR POSIÇÃO')}${cell(S.dmg || 0, 'DANO TOTAL')}${cell(tm, 'TEMPO JOGADO')}${cell(S.shots ? Math.round((S.hits / S.shots) * 100) + '%' : '—', 'PRECISÃO')}${cell(S.heads || 0, 'NA CABEÇA')}${cell(S.shots || 0, 'TIROS')}</div></div></div>`;
+    const modes = ['br', 'squad', 'zombie', 'train', 'free'].map((k) => `<div><b>${(S.modes || {})[k] || 0}</b><small>${MODES[k].name.toUpperCase()}</small></div>`).join('');
+    const extra = `<div class="sgrid">${cell(S.bestWave || 0, 'MELHOR ONDA')}${cell(S.zkills || 0, 'ZUMBIS')}${cell(S.chests || 0, 'BAÚS')}${cell(S.vaults || 0, 'COFRES')}${cell(S.drops || 0, 'SUPRIMENTOS')}${cell(S.emotes || 0, 'EMOTES')}</div>`;
+    const hist2 = (SAVE.history || []).slice(0, 8).map((h) => { const md = h.mode || 'br', tag = md === 'zombie' ? 'ONDA ' + (h.wave || 0) : h.win ? '★ 1º' : '#' + h.place; return `<div><b class="${h.win ? 'w' : ''}">${tag}</b><span>${MODES[md] ? MODES[md].name : 'Partida'} · ${h.kills} ${h.kills === 1 ? 'abate' : 'abates'}</span><small>${fmtTime(h.time)}</small></div>`; }).join('') || '<small style="color:var(--mut)">Nenhuma partida ainda. Jogue para registrar o histórico.</small>';
+    if (tab === 'stats') el.innerHTML = `<div class="pcol">${lvlCard}${statsCard}</div><div class="pcol"><div class="pcard"><h4>PARTIDAS POR MODO</h4><div class="sgrid">${modes}</div></div><div class="pcard"><h4>EXTRAS</h4>${extra}</div><div class="pcard"><h4>ÚLTIMAS PARTIDAS</h4><div class="hist">${hist2}</div></div></div>`;
+    else if (tab === 'missions') el.innerHTML = `<div class="pcol wide">${lvlCard}<div class="pcard"><h4>MISSÕES DO DIA</h4>${miss}</div></div>`;
+    else if (tab === 'ach') {
+      const done = ACH.filter(achDone).length;
+      el.innerHTML = `<div class="pcol wide"><div class="pcard"><h4>CONQUISTAS · ${done} / ${ACH.length}</h4><div class="achgrid">${ACH.map((a) => { const ok = achDone(a), pr = a.prog ? a.prog() : null, pct = ok ? 100 : pr ? Math.min(100, (pr[0] / pr[1]) * 100) : 0; return `<div class="ach ${ok ? 'ok' : ''}"><div class="at"><b>${a.name}</b><small>${a.desc}</small><div class="xpbar"><i style="width:${pct}%"></i></div><em>${ok ? 'Desbloqueada' : (pr ? Math.min(pr[0], pr[1]) + ' / ' + pr[1] + ' · ' : '') + '+' + a.reward + ' moedas'}</em></div></div>`; }).join('')}</div></div></div>`;
+    } else if (tab === 'rank') {
+      const k = this.tab.rank || 'br', B = (SAVE.board && SAVE.board[k]) || [];
+      const rows = B.map((e, i) => `<div class="rk ${i === 0 ? 'first' : ''}"><b>${i + 1}º</b><span><strong>${e.name || 'Jogador'}</strong><small>${k === 'zombie' ? 'Onda ' + e.wave : e.win ? 'Vitória' : '#' + e.place + ' de ' + e.total} · ${e.kills} abates · ${fmtTime(e.time)}</small></span><em>${e.score}</em></div>`).join('') || '<small style="color:var(--mut)">Ninguém no ranking ainda. Termine uma partida neste modo para entrar.</small>';
+      el.innerHTML = `<div class="pcol wide"><div class="pcard"><div class="tabs rk-tabs">${Object.keys(MN).map((q) => `<button data-rk="${q}" class="${q === k ? 'on' : ''}">${MN[q]}</button>`).join('')}</div><h4>MELHORES PARTIDAS NESTE APARELHO</h4><div class="rklist">${rows}</div></div></div>`;
+      el.querySelectorAll('[data-rk]').forEach((b) => b.addEventListener('click', () => { Audio.play('click'); this.tab.rank = b.dataset.rk; this.renderProfile(); }));
+    }
     el.querySelectorAll('[data-claim]').forEach((b) => b.addEventListener('click', () => {
       const r = claimMission(+b.dataset.claim); if (!r) return; Audio.play('buy'); this.toast(`+${r.coins} moedas · +${r.xp} XP` + (r.up ? ` · Nível ${r.lvl}!` : '')); this.coins(); this.renderProfile(); this.refreshMenu();
     }));
+  }
+
+  // ---- cofre: prêmio diário grátis ou cofre reforçado por moedas ----
+  renderVault() {
+    const left = 20 * 3600 * 1000 - (Date.now() - (SAVE.crateAt || 0)), ok = left <= 0, f = $('btn-crate-free');
+    f.classList.toggle('gold', ok); f.disabled = !ok || !!this.crateBusy; $('crate-free-t').textContent = ok ? 'ABRIR GRÁTIS' : 'PRÓXIMO EM ' + fmtHM(left);
+    $('btn-crate-buy').disabled = SAVE.coins < 150 || !!this.crateBusy;
+  }
+  async openCrate(premium) {
+    if (this.crateBusy) return;
+    if (premium ? SAVE.coins < 150 : Date.now() - (SAVE.crateAt || 0) < 20 * 3600 * 1000) { this.toast(premium ? 'Moedas insuficientes' : 'O cofre diário ainda não está pronto'); return; }
+    this.crateBusy = true; if (premium) SAVE.coins -= 150; else SAVE.crateAt = Date.now(); save(); this.coins(); this.renderVault();
+    const c = $('crate3d'), res = $('crate-res'); res.innerHTML = '<small>Abrindo…</small>'; c.className = 'crate shake'; Audio.play('click'); await wait(1150); c.className = 'crate open';
+    const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), r = Math.random(), pool = [...OUTFITS.filter((o) => !SAVE.ownedOutfits.includes(o.id)).map((o) => ({ t: 'outfit', o })), ...CHUTES.filter((x) => !SAVE.ownedChutes.includes(x.id)).map((o) => ({ t: 'chute', o }))];
+    const pSkin = premium ? 0.4 : 0.15, pXp = premium ? 0.25 : 0.3; let title, sub = '', sw = null;
+    if (r < pSkin && pool.length) { const pk = pool[Math.floor(Math.random() * pool.length)]; (pk.t === 'outfit' ? SAVE.ownedOutfits : SAVE.ownedChutes).push(pk.o.id); title = (pk.t === 'outfit' ? 'Roupa: ' : 'Paraquedas: ') + pk.o.name; sub = 'Novo item desbloqueado! Equipe em Personagem.'; sw = pk.t === 'outfit' ? [pk.o.jacket, pk.o.pants, pk.o.accent] : pk.o.colors; }
+    else if (r < pSkin + pXp) { const xp = premium ? rnd(80, 200) : rnd(40, 100), o = addXp(xp); title = '+' + xp + ' XP'; sub = o.up ? `Nível ${o.lvl}! +${o.coins} moedas` : 'Experiência para o seu nível'; }
+    else { const co = premium ? rnd(120, 320) : rnd(60, 140); SAVE.coins += co; title = '+' + co + ' moedas'; sub = 'Direto para a sua carteira'; }
+    save(); this.coins(); Audio.play('buy');
+    res.innerHTML = `${sw ? `<div class="sw">${sw.map((c) => `<i style="background:${c}"></i>`).join('')}</div>` : ''}<b>${title}</b><small>${sub}</small>`; res.classList.remove('pop'); void res.offsetWidth; res.classList.add('pop');
+    await wait(500); this.crateBusy = false; this.renderVault(); this.refreshMenu();
   }
 
   // ---- configurações ----
@@ -195,17 +241,19 @@ export class UI {
 
   // ---- resultado ----
   result(r) {
-    $('res-badge').className = r.win ? '' : 'lose'; $('res-badge').textContent = r.win ? '★' : '#' + r.place;
-    $('res-title').textContent = r.win ? 'VITÓRIA!' : 'ELIMINADO';
-    $('res-sub').textContent = r.win ? 'Você é o último sobrevivente da Última Zona.' : `Você ficou em #${r.place} de ${r.total} jogadores.`;
+    const win = !!r.win; $('res-badge').className = win ? '' : 'lose'; $('res-badge').textContent = r.badge != null ? r.badge : win ? '★' : '#' + r.place;
+    $('res-title').textContent = r.title || (win ? 'VITÓRIA!' : 'ELIMINADO'); $('res-sub').textContent = r.sub || '';
     $('r-xp').textContent = '+' + r.xp + ' XP'; $('r-lvl').textContent = r.up ? `NÍVEL ${r.lvl}! +${r.lvlCoins} moedas` : `Nível ${r.lvl}`;
-    $('r-place').textContent = '#' + r.place; $('r-kills').textContent = r.kills; $('r-dmg').textContent = r.dmg; $('r-time').textContent = fmtTime(r.time); $('r-acc').textContent = r.acc == null ? '—' : r.acc + '%'; $('r-coins').textContent = '+' + r.coins;
+    $('r-place').textContent = r.placeCell != null ? r.placeCell : '#' + r.place; $('r-place-l').textContent = r.placeLbl || 'POSIÇÃO'; $('r-kills').textContent = r.kills; $('r-dmg').textContent = r.dmg; $('r-time').textContent = fmtTime(r.time); $('r-acc').textContent = r.acc == null ? '—' : r.acc + '%'; $('r-coins').textContent = '+' + r.coins;
+    const ex = []; if (r.rank && r.rank.pos) ex.push(`<div class="rx"><b>RANKING LOCAL #${r.rank.pos}</b><small>${r.rank.score} pontos</small></div>`);
+    for (const a of r.ach || []) ex.push(`<div class="rx gold"><b>CONQUISTA · ${a.name}</b><small>+${a.reward} moedas</small></div>`);
+    $('res-extra').innerHTML = ex.join('');
   }
 }
 
 function card(o, onclick) {
   const d = document.createElement('button'); d.className = 'card' + (o.sel ? ' sel' : '') + (o.eq ? ' eq' : '') + (o.locked ? ' locked' : '');
-  d.innerHTML = `${o.locked ? '<span class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>' : ''}<div class="sw">${o.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</div><b>${o.name}</b>${o.price ? `<span class="pr"><span class="coin"></span>${o.price}</span>` : `<small>${o.sub || ''}</small>`}`;
+  d.innerHTML = `${o.locked ? '<span class="lk"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>' : ''}${o.icon ? `<div class="sw icosw">${o.icon}</div>` : `<div class="sw">${o.sw.map((c) => `<i style="background:${c}"></i>`).join('')}</div>`}<b>${o.name}</b>${o.price ? `<span class="pr"><span class="coin"></span>${o.price}</span>` : `<small>${o.sub || ''}</small>`}`;
   d.addEventListener('click', onclick); return d;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -86,6 +86,7 @@ export class MenuScene {
     if (f) this.target = { ...this.target, ...f, y: 0 };
   }
 
+  playEmote(id) { this.emote = id; this.emoteT = 0; }
   update(dt) {
     this.t += dt; const c = this.cur, g = this.target, k = Math.min(1, dt * 3.2);
     for (const key of Object.keys(g)) c[key] = lerp(c[key], g[key], k);
@@ -93,7 +94,8 @@ export class MenuScene {
     const sway = Math.sin(this.t * 0.35) * 0.18, bob = Math.sin(this.t * 0.7) * 0.025;
     this.camera.position.set(c.cx + sway + (this.px || 0) * 0.25, c.cy + bob + (this.py || 0) * 0.12, c.cz); this.camera.lookAt(c.lx + sway * 0.6, c.ly, c.lz);
     this.char.root.position.set(c.x, 0, c.z); this.char.root.rotation.y = Math.PI - 0.55 + this.spin;
-    this.char.update(dt, { mode: 'idle', speed: 0, relaxed: !this.look.showChute });
+    if (this.emote) { this.emoteT += dt; if (this.emoteT > 4.2) this.emote = null; }
+    this.char.update(dt, { mode: 'idle', speed: 0, relaxed: !this.look.showChute, emote: this.emote, emoteT: this.emoteT });
     if (this.chute) { this.chute.rotation.y += dt * 0.2; }
     this.lamp.intensity = 5.2 + Math.sin(this.t * 17) * 0.8 + (Math.sin(this.t * 3.1) > 0.92 ? -3 : 0) + Math.random() * 0.6;
     for (const s of this.smoke) { const u = s.userData; u.ph += dt * 0.12; s.position.y = 30 + Math.sin(u.ph) * 4; s.position.x = u.x + Math.sin(u.ph * 0.7) * 6; s.material.opacity = 0.28 + Math.sin(u.ph * 1.3) * 0.06; }

@@ -6,30 +6,33 @@ import { Vehicle } from './vehicle.js';
 import { Grenades } from './grenade.js';
 import { Weather, WEATHERS, rollWeather } from './weather.js';
 import { buildPlane, PLANE_SEATS } from './vehicles3d.js';
-import { CHARACTERS, OUTFITS, CHUTES, BOT_NAMES, WEAPONS, AMMO, MAP } from './config.js';
+import { CHARACTERS, OUTFITS, CHUTES, BOT_NAMES, WEAPONS, AMMO, MAP, MODES, AIRDROP } from './config.js';
 import { SAVE, save } from './storage.js';
 import { PlayerController } from './player.js';
 import { stepAir, land } from './movement.js';
 import { updateWeaponTimers } from './combat.js';
 import { rollItem } from './loot.js';
 import { Audio } from './audio.js';
-import { recordMatch } from './progress.js';
+import { recordMatch, checkAch } from './progress.js';
+import { makeLogic } from './modes.js';
+import { Crates } from './crates.js';
 import { mulberry32, TAU, clamp } from './util.js';
 
 const _v = new THREE.Vector3();
 const PLANE_ALT = 430, PLANE_SPEED = 50;
 
 export class Match {
-  constructor(app, botCount = 10) {
+  constructor(app, botCount = 10, modeId = 'br') {
     Object.assign(this, { app, scene: app.scene, world: app.world, fx: app.fx, loot: app.loot, zone: app.zone, hud: app.hud, camera: app.camera, sky: app.sky });
-    this.botCount = botCount; this.time = 0; this.phase = 'drop'; this.paused = false; this.over = false; this.pendingEnd = null; this.battleT = 0;
+    this.mode = MODES[modeId] || MODES.br; this.botCount = botCount; this.spectate = null; this.time = 0; this.phase = 'drop'; this.paused = false; this.over = false; this.pendingEnd = null; this.battleT = 0;
     this.actors = []; this.bots = []; this.vehicles = []; this.marker = null; this.aimAssist = SAVE.settings.aim;
     this.seed = (Math.random() * 1e9) | 0;
     this.planeActive = true;
   }
 
   start() {
-    const W = this.world, rnd = mulberry32(this.seed);
+    const W = this.world, rnd = mulberry32(this.seed), M = this.mode, drop = M.drop;
+    this.logic = makeLogic(this);
     // jogador + bots
     this.player = new Actor(0, SAVE.name || 'Jogador', true, SAVE.char, SAVE.outfit, SAVE.chute); this.actors.push(this.player);
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
@@ -37,31 +40,41 @@ export class Match {
       const b = new Actor(i + 1, names[i % names.length] + (i >= names.length ? Math.floor(i / names.length) + 1 : ''), false, Math.floor(Math.random() * CHARACTERS.length), Math.floor(Math.random() * OUTFITS.length), Math.floor(Math.random() * CHUTES.length));
       b.ai = new BotAI(b, this, 0.5 + Math.random() * 0.4); b.ai.acc = Math.random() * 0.1; this.bots.push(b); this.actors.push(b);
     }
-    // avião
-    const ang = Math.random() * TAU, dx = Math.cos(ang), dz = Math.sin(ang), lat = (Math.random() - 0.5) * 420, L = 1100;
-    this.plane = { mesh: buildPlane(), p0: new THREE.Vector3(-dx * L - dz * lat, PLANE_ALT, -dz * L + dx * lat), dir: new THREE.Vector3(dx, 0, dz), speed: PLANE_SPEED, s: 0 };
-    this.plane.len = L * 2; this.plane.yaw = Math.atan2(-dx, -dz); this.plane.mesh.rotation.y = this.plane.yaw; this.scene.add(this.plane.mesh);
-    this.planePos = this.plane.p0.clone(); this.plane.mesh.position.copy(this.planePos);
-    const left = [0, 1, 2, 3, 4, 5].map((i) => i * 2), right = [0, 1, 2, 3, 4, 5].map((i) => i * 2 + 1);
-    const seats = [left[3], ...left.filter((i) => i !== left[3]), ...right].map((i) => PLANE_SEATS[i]);
-    this.actors.forEach((a, i) => { const s = seats[i % seats.length]; a.seat = s; a.state = 'plane'; a.root.position.set(s.x * 1.16, 0.02, s.z); a.char.root.rotation.y = s.yaw; a.root.visible = i < seats.length; this.plane.mesh.add(a.root); });
-    // metas de pouso dos bots
-    const pois = W.settlements.map((s) => ({ s: s.def, w: { city: 3, port: 2, town: 2, village: 1 }[s.def.type] }));
-    for (const b of this.bots) {
-      let pick = rnd() * pois.reduce((t, p) => t + p.w, 0), c = pois[0];
-      for (const p of pois) { pick -= p.w; if (pick <= 0) { c = p; break; } }
-      const a = rnd() * TAU, r = c.s.r * 0.55 * Math.sqrt(rnd()); b.ai.landTarget = { x: c.s.x + Math.cos(a) * r, z: c.s.z + Math.sin(a) * r };
+    if (drop) {
+      // avião
+      const ang = Math.random() * TAU, dx = Math.cos(ang), dz = Math.sin(ang), lat = (Math.random() - 0.5) * 420, L = 1100;
+      this.plane = { mesh: buildPlane(), p0: new THREE.Vector3(-dx * L - dz * lat, PLANE_ALT, -dz * L + dx * lat), dir: new THREE.Vector3(dx, 0, dz), speed: PLANE_SPEED, s: 0 };
+      this.plane.len = L * 2; this.plane.yaw = Math.atan2(-dx, -dz); this.plane.mesh.rotation.y = this.plane.yaw; this.scene.add(this.plane.mesh);
+      this.planePos = this.plane.p0.clone(); this.plane.mesh.position.copy(this.planePos);
+      const left = [0, 1, 2, 3, 4, 5].map((i) => i * 2), right = [0, 1, 2, 3, 4, 5].map((i) => i * 2 + 1);
+      const seats = [left[3], ...left.filter((i) => i !== left[3]), ...right].map((i) => PLANE_SEATS[i]);
+      this.actors.forEach((a, i) => { const s = seats[i % seats.length]; a.seat = s; a.state = 'plane'; a.root.position.set(s.x * 1.16, 0.02, s.z); a.char.root.rotation.y = s.yaw; a.root.visible = i < seats.length; this.plane.mesh.add(a.root); });
+      // metas de pouso dos bots
+      const pois = W.settlements.map((s) => ({ s: s.def, w: { city: 3, port: 2, town: 2, village: 1 }[s.def.type] }));
+      for (const b of this.bots) {
+        let pick = rnd() * pois.reduce((t, p) => t + p.w, 0), c = pois[0];
+        for (const p of pois) { pick -= p.w; if (pick <= 0) { c = p; break; } }
+        const a = rnd() * TAU, r = c.s.r * 0.55 * Math.sqrt(rnd()); b.ai.landTarget = { x: c.s.x + Math.cos(a) * r, z: c.s.z + Math.sin(a) * r };
+      }
+    } else { // sem avião: avião "vazio" só para os campos que o resto do código lê
+      this.planeActive = false; this.phase = 'battle'; this.plane = { mesh: null, p0: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), speed: 1, s: 0, len: 1, yaw: 0 }; this.planePos = new THREE.Vector3();
     }
+    this.logic.setup();
     // mundo da partida
-    this.loot.populate(rnd, this.botCount >= 49 ? 0.9 : this.botCount >= 24 ? 0.45 : 0); this.zone.reset(); this.zone.setVisible(true);
+    const total = this.botCount + 1, rho = M.id === 'free' ? 0.9 : M.id === 'zombie' ? 0.5 : M.id === 'train' ? 0 : total >= 50 ? 0.9 : total >= 25 ? 0.45 : 0;
+    if (M.id === 'train') this.loot.clear(); else this.loot.populate(rnd, rho);
+    this.zone.reset(); this.zone.setVisible(!!M.zone);
     this.zone.onPhase = (ph, st) => { if (st === 'wait' && ph > 0) this.hud.banner('A ZONA SEGURA MUDOU', 'Corra para o novo círculo', 3200); if (st === 'shrink') this.hud.banner('ZONA FECHANDO', 'Fique dentro do círculo azul', 2600); };
-    for (const sp of W.vehicleSpots) this.vehicles.push(new Vehicle(this.scene, sp.kind, sp.x, sp.z, sp.yaw, W));
+    if (M.id !== 'train') for (const sp of W.vehicleSpots) this.vehicles.push(new Vehicle(this.scene, sp.kind, sp.x, sp.z, sp.yaw, W));
+    this.crates = new Crates(this); this.crates.populate(rnd, this.logic.crates(total));
     this.grenades = new Grenades(this); this.pc = new PlayerController(this);
-    this.app.world.labels.visible = true;
+    this.world.labels.visible = !!drop;
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
-    this.sky.setTime(0);
-    this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(rollWeather(), this.sky); this.wx = this.weather.kind;
-    this.hud.setMode('plane'); this.hud.banner('PREPARE-SE', (this.wx.id === 'clear' ? '' : 'Clima: ' + this.wx.name.toLowerCase() + ' · ') + 'marque o local de pouso no mapa e salte quando quiser', 4200);
+    this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(this.logic.weather() || rollWeather(), this.sky); this.wx = this.weather.kind;
+    this.sky.setTime(this.logic.skyTime(0));
+    this.dropT = AIRDROP.first; this.drops = 0;
+    if (drop) { this.hud.setMode('plane'); this.hud.banner('PREPARE-SE', (this.wx.id === 'clear' ? '' : 'Clima: ' + this.wx.name.toLowerCase() + ' · ') + 'marque o local de pouso no mapa e salte quando quiser', 4200); }
+    else this.logic.begin();
   }
 
   setMarker(x, z) { this.marker = x == null ? null : { x, z }; if (this.marker) { this.beam.visible = true; this.beam.position.set(x, this.world.height(x, z) + 340, z); } else this.beam.visible = false; }
@@ -80,7 +93,10 @@ export class Match {
   updatePlane(dt) {
     const P = this.plane; P.s += P.speed * dt; this.planePos.copy(P.p0).addScaledVector(P.dir, P.s); P.mesh.position.copy(this.planePos);
     P.mesh.position.y += Math.sin(this.time * 0.8) * 0.15; P.mesh.rotation.z = Math.sin(this.time * 0.6) * 0.012;
-    for (const b of this.bots) if (b.state === 'plane' && P.s > 250) {
+    for (const b of this.bots) if (b.state === 'plane' && b.ai.ally) { // aliados saltam logo depois do jogador e caem perto dele
+      if (this.player.state !== 'plane') { b.ai.jd = (b.ai.jd == null ? 0.5 + Math.random() * 1.6 : b.ai.jd) - dt; if (b.ai.jd <= 0) this.exitPlane(b); }
+      else if (P.s > P.len - 80) this.exitPlane(b);
+    } else if (b.state === 'plane' && P.s > 250) {
       const t = b.ai.landTarget, d = Math.hypot(t.x - this.planePos.x, t.z - this.planePos.z);
       if (d < b.ai.jumpRange || P.s > P.len - 80) this.exitPlane(b);
     }
@@ -92,12 +108,12 @@ export class Match {
   // ---- eventos de jogo ----
   onPlayerLanded() {
     if (this.phase !== 'drop') return; this.phase = 'battle'; this.zone.start(); this.world.labels.visible = false; this.setMarker(null);
-    this.hud.setMode('ground'); this.hud.banner('A PARTIDA COMEÇOU', `${this.aliveCount() - 1} adversários · encontre armas`, 3600); Audio.play('start'); Audio.music(false);
+    this.hud.setMode('ground'); this.hud.banner('A PARTIDA COMEÇOU', this.mode.teams ? `${this.logic.teamAlive(1)} inimigos · seu esquadrão está por perto` : `${this.aliveCount() - 1} adversários · encontre armas`, 3600); Audio.play('start'); Audio.music(false);
   }
 
   assistDir(a, ox, oy, oz, dir) {
     let best = null, bc = 0.9975;
-    for (const t of this.actors) { if (t === a || !t.alive || t.state === 'plane') continue; const vx = t.pos.x - ox, vy = t.pos.y + 1.2 - oy, vz = t.pos.z - oz, L = Math.hypot(vx, vy, vz); if (L > 110 || L < 2) continue; const c = (vx * dir.x + vy * dir.y + vz * dir.z) / L; if (c > bc) { bc = c; best = [vx / L, vy / L, vz / L]; } }
+    for (const t of this.actors) { if (t === a || !t.alive || t.state === 'plane' || t.team === a.team) continue; const vx = t.pos.x - ox, vy = t.pos.y + 1.2 - oy, vz = t.pos.z - oz, L = Math.hypot(vx, vy, vz); if (L > 110 || L < 2) continue; const c = (vx * dir.x + vy * dir.y + vz * dir.z) / L; if (c > bc) { bc = c; best = [vx / L, vy / L, vz / L]; } }
     if (best) dir.set(dir.x + (best[0] - dir.x) * 0.4, dir.y + (best[1] - dir.y) * 0.4, dir.z + (best[2] - dir.z) * 0.4).normalize();
   }
   recoilKick(d) { this.pc.kick(d); }
@@ -114,15 +130,16 @@ export class Match {
     if (killer && killer !== victim) { killer.kills++; if (wname === 'Granada') killer.nadeKills++; }
     // solta o equipamento
     const drop = (def, i) => this.loot.spawn(def, victim.pos.x + Math.cos(i * 1.7) * 1.1, victim.pos.z + Math.sin(i * 1.7) * 1.1, victim.pos.y);
-    let n = 0; for (const w of victim.weapons) if (w) drop({ kind: 'weapon', id: w.id }, n++);
+    let n = 0; for (const w of victim.weapons) if (w) { drop({ kind: 'weapon', id: w.id }, n++); for (const k of victim.attachList(w)) drop({ kind: 'att', id: k }, n++); }
     for (const t of Object.keys(victim.ammo)) if (victim.ammo[t] > 0) drop({ kind: 'ammo', type: t, n: Math.min(victim.ammo[t], AMMO[t].pack) }, n++);
     if (victim.vest) drop({ kind: 'vest', lvl: victim.vest }, n++); if (victim.helmet) drop({ kind: 'helmet', lvl: victim.helmet }, n++);
     for (const k of Object.keys(victim.items)) if (victim.items[k] > 0) drop({ kind: 'cons', id: k, n: Math.min(2, victim.items[k]) }, n++);
     victim.chute.visible = false; victim.char.setWeapon(null);
-    this.hud.feed(killer && killer !== victim ? killer.name : null, victim.name, wname, victim.isPlayer || (killer && killer.isPlayer));
-    if (killer && killer.isPlayer && victim !== killer) { this.hud.banner('ELIMINOU ' + victim.name.toUpperCase(), `${this.aliveCount()} restantes`, 2200); }
-    if (victim.isPlayer) { this.pendingEnd = { t: 3.2, win: false }; this.hud.setMode('dead'); this.pc.killer = killer; this.hud.banner('VOCÊ FOI ELIMINADO', killer ? 'por ' + killer.name : 'pela zona', 3000); Audio.play('lose'); }
-    else if (this.aliveCount() <= 1 && this.player.alive && !this.pendingEnd) this.pendingEnd = { t: 2.5, win: true };
+    if (!victim.isZombie) {
+      this.hud.feed(killer && killer !== victim ? killer.name : null, victim.name, wname, victim.isPlayer || (killer && killer.isPlayer));
+      if (killer && killer.isPlayer && victim !== killer) this.hud.banner('ELIMINOU ' + victim.name.toUpperCase(), this.mode.teams ? `${this.logic.teamAlive(1)} inimigos restantes` : `${this.aliveCount()} restantes`, 2200);
+    }
+    if (victim.isPlayer) this.logic.onPlayerDeath(killer); else this.logic.onKill(victim, killer);
   }
 
   enterVehicle(a, v) { if (v.driver || a.state !== 'ground') return false; v.driver = a; a.vehicle = v; a.state = 'vehicle'; a.crouch = false; a.cancelUse(); a.vel.set(0, 0, 0); if (a.isPlayer) this.hud.setMode('vehicle'); return true; }
@@ -133,14 +150,30 @@ export class Match {
   }
 
   finish(win) {
-    if (this.over) return; this.over = true; this.phase = 'ended'; const p = this.player;
-    const place = win ? 1 : p.placement || this.botCount + 1, mins = this.time / 60;
-    const fz = this.botCount >= 49 ? 1.8 : this.botCount >= 24 ? 1.35 : 1;
-    const coins = Math.round((15 + p.kills * 18 + (win ? 160 : place <= 3 ? 70 : place <= 5 ? 35 : 0) + mins * 4) * fz);
-    SAVE.coins += coins; SAVE.stats.matches++; if (win) SAVE.stats.wins++; SAVE.stats.kills += p.kills; SAVE.stats.best = SAVE.stats.best ? Math.min(SAVE.stats.best, place) : place; save();
+    if (this.over) return; this.over = true; this.phase = 'ended'; const p = this.player, M = this.mode, S = this.logic.summary(win);
+    SAVE.coins += S.coins; SAVE.stats.matches++; if (M.ranked && win) SAVE.stats.wins++; if (S.mode === 'br') SAVE.stats.best = SAVE.stats.best ? Math.min(SAVE.stats.best, S.place) : S.place; if (S.mode !== 'zombie') SAVE.stats.kills += p.kills; save();
     Audio.engine(false, 0); Audio.wind(0); Audio.rain(0); Audio.play(win ? 'win' : 'lose');
-    const total = this.botCount + 1, pr = recordMatch({ win, place, total, kills: p.kills, dmg: p.dmgDealt, time: this.time, nades: p.nadeKills, shots: p.shots, hits: p.hits, heads: p.heads });
-    this.app.onMatchEnd({ win, place, acc: p.shots ? Math.round((p.hits / p.shots) * 100) : null, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, coins, total, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins });
+    const pr = recordMatch({ mode: S.mode, wave: S.wave || 0, win, place: S.place, total: S.total, kills: p.kills, dmg: p.dmgDealt, time: this.time, nades: p.nadeKills, shots: p.shots, hits: p.hits, heads: p.heads, xpOverride: S.xpOverride });
+    this.app.onMatchEnd({ ...S, win, acc: p.shots ? Math.round((p.hits / p.shots) * 100) : null, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins, rank: pr.rank, ach: pr.ach });
+  }
+
+  // conquistas liberadas durante a partida (baús, emotes...)
+  onAch() { for (const a of checkAch(null)) this.hud.toast('Conquista: ' + a.name + ' · +' + a.reward + ' moedas'); }
+
+  // suprimento aéreo: caiu no chão. Bots próximos vão buscar.
+  onDropLanded(c) {
+    this.hud.banner('SUPRIMENTO NO CHÃO', 'Marcado no mapa e na bússola · abra para pegar loot raro', 3600); Audio.play('start');
+    for (const b of this.bots) if (b.alive && b.state === 'ground' && b.ai.mode !== 'combat' && !b.ai.crate && Math.hypot(b.pos.x - c.x, b.pos.z - c.z) < 230 && Math.random() < 0.55) { b.ai.crate = c; b.ai.crateTO = 70; b.ai.wp = []; b.ai.lootItem = null; b.ai.wp.push({ x: c.x, z: c.z + 1.2 }); }
+  }
+  airdropTick(dt) {
+    if (!this.mode.zone || this.phase !== 'battle' || this.drops >= AIRDROP.max) return;
+    this.dropT -= dt; if (this.dropT > 0) return;
+    const z = this.zone.to.r > 0 ? this.zone.to : this.zone.cur, W = this.world; this.dropT = AIRDROP.every;
+    for (let t = 0; t < 14; t++) {
+      const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * Math.max(10, z.r * 0.8), x = z.x + Math.cos(a) * d, zz = z.z + Math.sin(a) * d, h = W.height(x, zz);
+      if (h < 2 || W.col.blocked(x, zz, 3, h, 2.5)) continue;
+      this.crates.spawnDrop(x, zz); this.drops++; this.hud.banner('SUPRIMENTO AÉREO', 'Uma caixa está descendo · veja no mapa e na bússola', 4200); Audio.play('zone'); return;
+    }
   }
 
   // ---- visuais ----
@@ -157,7 +190,7 @@ export class Match {
     else if (a.state === 'vehicle') { mode = 'drive'; const v = a.vehicle; v.seatWorld(a.root.position); a.root.position.y -= 0.5; ch.root.rotation.y = v.yaw; extra.steer = v.steer; a.pos.copy(v.pos); }
     else if (a.state === 'dead') mode = 'dead';
     else { a.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; if (a.weapon === null && a.speed < 0.3) mode = 'idle'; }
-    ch.update(dt, { mode, speed: a.state === 'ground' ? a.speed : 0, crouch: a.crouch, pitch: a.pitch, recoil: a.recoil, healing: a.useT > 0 && a.useItem !== 'energy', ...extra });
+    ch.update(dt, { mode, speed: a.state === 'ground' ? a.speed : 0, crouch: a.crouch, pitch: a.pitch, recoil: a.recoil, healing: a.useT > 0 && a.useItem !== 'energy', zombie: a.isZombie, emote: a.emote, emoteT: a.emoteT, ...extra });
     if (a.isPlayer || a.state === 'ground') a.root.visible = true;
     // passos
     if (a.state === 'ground' && a.onGround && a.speed > 1.5) { a.stepT -= dt * a.speed * 0.22; if (a.stepT <= 0) { a.stepT = 1; const d = Math.hypot(a.pos.x - this.player.pos.x, a.pos.z - this.player.pos.z); if (a.isPlayer) Audio.play('step'); else if (d < 25) Audio.playAt('step', d * 1.5); } }
@@ -174,7 +207,7 @@ export class Match {
   update(dt) {
     if (this.paused || this.over) { if (this.over) this.postUpdate(dt); return; }
     dt = Math.min(dt, 0.05); this.time += dt;
-    this.sky.setTime(Math.min(1, this.time / 1100));
+    this.sky.setTime(this.logic.skyTime(this.time));
     if (this.planeActive) this.updatePlane(dt);
     this.pc.update(dt);
     for (const b of this.bots) {
@@ -188,7 +221,7 @@ export class Match {
       }
     }
     for (const a of this.actors) { if (!a.alive) continue; updateWeaponTimers(a, dt); this.survival(a, dt); }
-    this.zone.update(dt); this.grenades.update(dt);
+    this.zone.update(dt); this.grenades.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt);
     for (const v of this.vehicles) if (!v.driver) { if (Math.abs(v.speed) > 0.05) v.update(dt, 0, 0, false, this); }
     this.postUpdate(dt);
     if (this.pendingEnd) { this.pendingEnd.t -= dt; if (this.pendingEnd.t <= 0) this.finish(this.pendingEnd.win); }
@@ -199,7 +232,7 @@ export class Match {
     for (const a of this.actors) this.syncActor(a, dt);
     this.loot.update(dt, this.player.pos.x, this.player.pos.z);
     this.pc.updateCamera(dt);
-    this.sky.follow(this.camera.position, this.player.pos, dt);
+    this.sky.follow(this.camera.position, this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos, dt);
     this.fx.update(dt); this.weather.update(dt, this.camera.position);
     this.hud.update(this, dt);
   }
@@ -208,6 +241,6 @@ export class Match {
     for (const a of this.actors) { if (a.root.parent) a.root.parent.remove(a.root); }
     for (const v of this.vehicles) this.scene.remove(v.mesh);
     this.grenades && this.grenades.clear(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
-    this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
+    this.crates && this.crates.dispose(); this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
   }
 }

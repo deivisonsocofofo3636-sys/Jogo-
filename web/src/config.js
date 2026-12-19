@@ -102,4 +102,47 @@ export const TIPS = [
   'Na chuva e na névoa a visão diminui: use o som para achar inimigos.',
   'A moto é a mais rápida, mas não protege você dos tiros.',
   'Com teclado e mouse: WASD move, clique atira, botão direito mira e a roda troca de arma.',
+  'Baús, cofres e suprimentos aéreos têm as melhores armas e acessórios. Fique perto até terminar de abrir.',
+  'Silenciador abafa o tiro e esconde seu clarão; a mira melhora a precisão e dá zoom.',
+  'No Esquadrão, seus aliados verdes seguem você. Fogo amigo não causa dano.',
+  'No modo Zumbis, cada onda traz mais inimigos. Entre uma onda e outra há suprimentos no chão.',
+  'Cada personagem tem uma habilidade própria: veja em Personagem.',
+  'Toque no rosto sorridente (ou tecla B) para fazer um emote. Mexer-se cancela.',
+  'A bússola no topo mostra o rumo, a zona azul e os suprimentos que caem.',
+  'Abra o Cofre no menu: um prêmio grátis a cada 20 horas.',
 ];
+
+// ---- v0.5.0: modos de jogo, habilidades, acessórios e emotes ----
+export const MODES = {
+  br:     { id: 'br',     name: 'Battle Royale',   desc: 'Salte do avião, saqueie e seja o último vivo.', drop: true,  zone: true,  sizes: true, ranked: true },
+  squad:  { id: 'squad',  name: 'Squad 4x4',       desc: 'Você e 3 aliados contra 4 inimigos. Vence o último esquadrão de pé.', drop: true, zone: true, bots: 7, teams: true, ranked: true },
+  zombie: { id: 'zombie', name: 'Zumbi',           desc: 'Noite na cidade: sobreviva a ondas de zumbis cada vez maiores.', drop: false, zone: false, bots: 0, night: true },
+  train:  { id: 'train',  name: 'Campo de treino', desc: 'Alvos, todas as armas e veículos à mão. Sem risco e sem pressa.', drop: false, zone: false, bots: 0, revive: true, infAmmo: true },
+  free:   { id: 'free',   name: 'Modo livre',      desc: 'Explore a ilha inteira sem inimigos, com loot e veículos.', drop: false, zone: false, bots: 0, revive: true },
+};
+export const MODE_LIST = ['br', 'squad', 'zombie', 'train', 'free'];
+
+// Habilidade passiva de cada personagem (índice = id do personagem).
+export const ABILITIES = [
+  { name: 'Corrida Tática', desc: '+7% de velocidade ao andar e correr', spd: 1.07 },
+  { name: 'Passo Sombrio',  desc: 'Tiros e passos 40% mais silenciosos para os inimigos', quiet: 0.6 },
+  { name: 'Pele de Ferro',  desc: 'Recebe 10% menos dano', armor: 0.9 },
+  { name: 'Mãos Rápidas',   desc: 'Recarrega 20% mais rápido', reload: 0.8 },
+];
+
+// Acessórios de arma (um de cada por arma). ok(arma) diz se encaixa.
+export const ATTACH = {
+  silencer: { name: 'Silenciador',          color: '#9aa3b0', desc: 'Tiro 70% mais silencioso, sem clarão. -8% de dano.', ok: (d) => !['shotgun', 'sniper', 'revolver'].includes(d.snd) },
+  sight:    { name: 'Mira holográfica',     color: '#3fe0ff', desc: 'Mira em 2× e 22% menos espalhamento.',               ok: (d) => d.snd !== 'sniper' },
+  mag:      { name: 'Carregador ampliado',  color: '#f2c230', desc: '+50% de capacidade do carregador.',                  ok: (d) => d.snd !== 'revolver' },
+};
+
+export const EMOTES = [
+  { id: 'dance', name: 'Dançar' },
+  { id: 'wave',  name: 'Acenar' },
+  { id: 'cheer', name: 'Comemorar' },
+  { id: 'flex',  name: 'Pose forte' },
+];
+
+// Suprimentos aéreos (só nos modos com zona)
+export const AIRDROP = { first: 85, every: 140, max: 3 };
