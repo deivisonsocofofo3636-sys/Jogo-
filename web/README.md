@@ -97,3 +97,12 @@ Mais armas/acessórios, 50 jogadores (bots em lotes com LOD), mais veículos, ra
 - **Noite**: o céu agora vai do dia ao pôr do sol e à noite, com luar e estrelas (Zumbis e Modo Livre).
 - **Conquistas** (19), **ranking local** (top 10 por modo), **Cofre** do menu (prêmio grátis a cada 20 h e cofre reforçado por 150 moedas) e missões novas de Esquadrão e Zumbis.
 - Limitações: bots não usam veículos nem se escondem atrás de cobertura; o jogo não foi testado em celular de verdade (só em navegador de teste com GPU por software).
+
+## Versão 0.6.0 (Menu comercial)
+Grande atualização visual e funcional do menu, sem mexer em sistemas, economia nem dados salvos (o save `ultimazona.save.v1` continua o mesmo).
+- **Menu principal:** cartão do jogador com anel de nível, barra de XP, patente (Recruta até Lenda da Zona, calculada pelo nível), vitórias/abates; moedas com botão "+" para a loja; avisos de recompensa (Cofre grátis, recompensa diária, missão pronta) como atalhos clicáveis e selos nos botões; botão JOGAR com pulso e brilho; palco 3D com anel de luz, feixe e animações de espera (acenar, flexionar, comemorar, dançar).
+- **Personalizar:** trilho de categorias (Personagem, Roupa, Paraquedas, Emotes), miniaturas 3D geradas no próprio aparelho, raridade por preço, itens bloqueados podem ser pré-visualizados no personagem 3D com atalho "Comprar na loja", marca de EQUIPADO, animação ao trocar de personagem.
+- **Loja:** filtros (Todos, Posso comprar, Meus, Bloqueados), cartões com raridade e preço, placa com saldo ("Sobram/Faltam"), pré-visualização antes de comprar, atalhos para Missões e Cofre quando falta moeda, efeitos ao comprar/equipar.
+- **Perfil:** cartão de patente com progresso para a próxima, abas Estatísticas, Missões, Conquistas, Ranking (pódio por modo) e Histórico das últimas partidas.
+- **Animações:** entrada dos painéis, ripple nos botões, faíscas ao comprar/resgatar, contador de moedas. Em aparelhos de qualidade baixa os efeitos pesados (blur, partículas, pulsos) são desligados automaticamente; respeita "reduzir movimento".
+- Código novo em `src/menukit.js` (patentes, raridade, miniaturas, efeitos).

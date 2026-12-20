@@ -25,6 +25,14 @@ export const ICON = {
   medal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 9.5L6 3h4l2 4 2-4h4l-2.5 6.5"/></svg>',
   trophy: '<svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3 3 0 0 0 7 10.5M17 6h3v1.5a3 3 0 0 1-3 3"/><path d="M12 14v4M8.5 20h7"/></svg>',
   chart: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  shirt: '<svg viewBox="0 0 24 24"><path d="M8 3L3 6l2 4 3-1v11h8V9l3 1 2-4-5-3c-.5 1.6-2 2.4-4 2.4S8.5 4.6 8 3z"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg>',
+  gift: '<svg viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3 9h18v-0M12 9v11M12 9c-1-4-5.5-4.5-5.5-2S9 9 12 9zm0 0c1-4 5.5-4.5 5.5-2S15 9 12 9z"/></svg>',
 };
 
 const EMBLEM = '<svg class="emblem" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" class="e1"/><circle cx="32" cy="32" r="17" class="e2"/><path class="e3" d="M32 2v14M32 48v14M2 32h14M48 32h14"/><circle cx="32" cy="32" r="3.2" class="e4"/></svg>';
@@ -40,9 +48,16 @@ export const TEMPLATE = `
 
 <section id="s-menu" class="screen">
   <div class="top-row">
-    <div class="chip profile" data-go="profile" role="button" tabindex="0"><div class="avatar" id="avatar">J</div><div><b id="pname">Jogador</b><small id="pstats"></small></div></div>
+    <div class="chip profile pcard2" data-go="profile" role="button" tabindex="0">
+      <div class="lv-ring" id="lvring" style="--p:0"><div class="avatar" id="avatar">J</div><em id="lvnum">1</em></div>
+      <div class="pc-main">
+        <div class="pc-l1"><b id="pname">Jogador</b><span class="rankpill" id="rankpill"></span></div>
+        <div class="xpline"><div class="xpbar slim"><i id="xpfill"></i></div><small id="xptxt"></small></div>
+        <div class="pstats" id="pstats"></div>
+      </div>
+    </div>
     <div class="grow"></div>
-    <div class="chip coins"><span class="coin"></span><b id="coins">0</b></div>
+    <div class="chip coins" id="coinchip"><span class="coin spin"></span><b id="coins">0</b><button class="plus" data-go="shop" aria-label="Ir para a Loja">${ICON.plus}</button></div>
     <button class="icon-btn" data-go="settings" aria-label="Configurações">${ICON.gear}</button>
   </div>
   <div class="menu-left">
@@ -53,43 +68,56 @@ export const TEMPLATE = `
     </nav>
     <div class="menu-grid">
       <button class="tile" data-go="custom">${ICON.user}<span>Personagem</span></button>
-      <button class="tile" data-go="shop">${ICON.shop}<span>Loja</span></button>
-      <button class="tile" data-go="vault">${ICON.chest}<span>Cofre</span></button>
-      <button class="tile" data-go="profile" data-tab="missions">${ICON.target}<span>Missões</span></button>
+      <button class="tile" data-go="shop">${ICON.shop}<span>Loja</span><em class="bdg" id="bdg-shop"></em></button>
+      <button class="tile" data-go="vault">${ICON.chest}<span>Cofre</span><em class="bdg" id="bdg-vault"></em></button>
+      <button class="tile" data-go="profile" data-tab="missions">${ICON.target}<span>Missões</span><em class="bdg" id="bdg-miss"></em></button>
       <button class="tile" data-go="profile" data-tab="ach">${ICON.medal}<span>Conquistas</span></button>
       <button class="tile" data-go="profile" data-tab="rank">${ICON.trophy}<span>Ranking</span></button>
       <button class="tile" data-go="profile" data-tab="stats">${ICON.chart}<span>Estatísticas</span></button>
       <button class="tile" data-go="settings">${ICON.gear}<span>Ajustes</span></button>
     </div>
   </div>
-  <div class="menu-foot"><span>v0.5.0 · Modos</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="rew-stack" id="rew-stack"></div>
+  <button class="hero-plate" id="hero-plate" data-go="custom" aria-label="Trocar personagem"><span class="hp-l"><b id="hero-name">Rafa</b><small id="hero-role"></small></span><span class="hp-r">${ICON.shirt}<i>TROCAR</i></span></button>
+  <div class="menu-foot"><span>v0.6.0 · Menu</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
-  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>PERSONALIZAR</h2><div class="grow"></div><div class="chip coins"><span class="coin"></span><b class="coins-v">0</b></div></div>
-  <div class="side-panel">
-    <label class="field"><small>NOME NO JOGO</small><input id="inp-name" maxlength="14" autocomplete="off" spellcheck="false"></label>
-    <div class="tabs" id="tabs-custom"><button data-tab="char" class="on">Personagem</button><button data-tab="outfit">Roupa</button><button data-tab="chute">Paraquedas</button><button data-tab="emote">Emotes</button></div>
-    <div class="ability" id="ability"></div>
-    <div class="cards" id="cards-custom"></div>
+  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>PERSONALIZAR</h2>
+    <label class="namefield">${ICON.edit}<input id="inp-name" maxlength="14" autocomplete="off" spellcheck="false" aria-label="Nome no jogo"></label>
+    <div class="grow"></div><div class="chip coins"><span class="coin spin"></span><b class="coins-v">0</b></div></div>
+  <div class="side-panel dual">
+    <div class="rail" id="tabs-custom"><button data-tab="char" class="on">${ICON.user}<span>Personagem</span></button><button data-tab="outfit">${ICON.shirt}<span>Roupa</span></button><button data-tab="chute">${ICON.chute}<span>Paraquedas</span></button><button data-tab="emote">${ICON.smile}<span>Emotes</span></button></div>
+    <div class="pane"><div class="pane-h"><b id="cat-title">PERSONAGENS</b><small id="cat-count"></small></div><div class="cards" id="cards-custom"></div></div>
   </div>
+  <div class="plate" id="plate-custom"><div class="pl-top"><span class="rar" id="pc-rar"></span><b id="pc-name">—</b></div><small id="pc-sub"></small><div class="ability" id="ability"></div><button class="btn small" id="pc-act" hidden></button></div>
   <p class="hint">Arraste o personagem para girar</p>
 </section>
 
 <section id="s-shop" class="screen">
-  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>LOJA</h2><div class="grow"></div><button class="btn small gold" id="btn-daily"><span id="daily-t">RECOMPENSA DIÁRIA</span></button><div class="chip coins"><span class="coin"></span><b class="coins-v">0</b></div></div>
-  <div class="side-panel">
-    <div class="tabs" id="tabs-shop"><button data-tab="outfit" class="on">Roupas</button><button data-tab="chute">Paraquedas</button></div>
-    <div class="cards" id="cards-shop"></div>
-    <div class="buy-bar"><div><b id="shop-name">—</b><small id="shop-sub"></small></div><button class="btn primary" id="btn-buy">COMPRAR</button></div>
+  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>LOJA</h2><div class="grow"></div><button class="btn small gold" id="btn-daily"><span id="daily-t">RECOMPENSA DIÁRIA</span></button><div class="chip coins"><span class="coin spin"></span><b class="coins-v">0</b></div></div>
+  <div class="side-panel dual">
+    <div class="rail" id="tabs-shop"><button data-tab="outfit" class="on">${ICON.shirt}<span>Roupas</span></button><button data-tab="chute">${ICON.chute}<span>Paraquedas</span></button></div>
+    <div class="pane"><div class="pane-h"><div class="fchips" id="shop-filter"><button class="fchip on" data-f="all">Todos</button><button class="fchip" data-f="can">Posso comprar</button><button class="fchip" data-f="own">Meus</button><button class="fchip" data-f="lock">Bloqueados</button></div><small id="shop-count"></small></div><div class="cards" id="cards-shop"></div></div>
   </div>
-  <p class="hint">Toque em um item para visualizar</p>
+  <div class="plate shopplate" id="plate-shop">
+    <div class="pl-top"><span class="rar" id="shop-rar"></span><b id="shop-name">—</b></div><small id="shop-sub"></small>
+    <div class="pricebox"><span class="coin"></span><b id="shop-price">0</b><small id="shop-bal"></small></div>
+    <button class="btn primary" id="btn-buy">COMPRAR</button>
+    <div class="alt" id="shop-alt" hidden><small>Faltam moedas. Ganhe mais:</small><div><button class="btn small" data-go="profile" data-tab="missions">${ICON.target}<span>Missões</span></button><button class="btn small" data-go="vault">${ICON.chest}<span>Cofre</span></button></div></div>
+  </div>
+  <p class="hint">Toque em um item para ver no personagem antes de comprar</p>
 </section>
 
 <section id="s-profile" class="screen">
-  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>PERFIL</h2><div class="grow"></div><div class="chip coins"><span class="coin"></span><b class="coins-v">0</b></div></div>
-  <div class="tabs prof-tabs" id="tabs-prof"><button data-tab="stats" class="on">Estatísticas</button><button data-tab="missions">Missões</button><button data-tab="ach">Conquistas</button><button data-tab="rank">Ranking</button></div>
-  <div class="prof" id="prof-body"></div>
+  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>PERFIL</h2><div class="grow"></div><div class="chip coins"><span class="coin spin"></span><b class="coins-v">0</b></div></div>
+  <div class="prof-wrap">
+    <aside class="rank-card" id="rank-card"></aside>
+    <div class="prof-main">
+      <div class="tabs prof-tabs" id="tabs-prof"><button data-tab="stats" class="on">Estatísticas</button><button data-tab="missions">Missões</button><button data-tab="ach">Conquistas</button><button data-tab="rank">Ranking</button><button data-tab="hist">Histórico</button></div>
+      <div class="prof" id="prof-body"></div>
+    </div>
+  </div>
 </section>
 
 <section id="s-vault" class="screen">
