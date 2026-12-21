@@ -40,7 +40,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
   const att = w.att || {}, silent = !!att.silencer;
   if (!(match.mode.infAmmo && a.isPlayer)) w.mag--; a.fireCd = d.rof; if (a.isPlayer) a.shots++;
   // espalhamento: parado/agachado melhora, correndo piora
-  let spread = d.spread * aimMul; if (att.sight) spread *= 0.78; if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5;
+  let spread = d.spread * aimMul; if (att.sight) spread *= 0.78; if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5; if (a.ab && a.ab.spread) spread *= a.ab.spread;
   a.char.muzzleWorld(_mz); if (a.state !== 'ground') _mz.set(a.pos.x, a.eyeY, a.pos.z);
   let hitMsg = null;
   for (let p = 0; p < d.pellets; p++) {

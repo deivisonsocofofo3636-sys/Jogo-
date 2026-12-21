@@ -2,13 +2,10 @@
 import { SAVE, save } from './storage.js';
 import { mulberry32 } from './util.js';
 
-export const xpNeed = (lvl) => 120 + 60 * (lvl - 1);
-export function levelInfo(xp = SAVE.xp) {
-  let lvl = 1, rest = xp;
-  while (rest >= xpNeed(lvl)) { rest -= xpNeed(lvl); lvl++; }
-  return { lvl, cur: rest, need: xpNeed(lvl) };
-}
-const levelCoins = (from, to) => { let c = 0; for (let l = from; l < to; l++) c += 40 + 10 * l; return c; };
+import { xpNeed, levelInfo, addXp } from './levels.js';
+import { onMatch } from './meta.js';
+import { giveRewards } from './economy.js';
+export { xpNeed, levelInfo, addXp };
 
 export const POOL = [
   { id: 'kills',   txt: (g) => `Elimine ${g} jogadores`,                 goals: [2, 3, 5],    reward: [70, 100, 150], gain: (r) => r.kills },
@@ -43,16 +40,12 @@ export function recordMatch(res) {
   const f = res.total >= 50 ? 1.6 : res.total >= 25 ? 1.25 : 1;
   const xp = res.xpOverride != null ? res.xpOverride : Math.round((20 + res.kills * 25 + (res.win ? 150 : res.place <= 3 ? 60 : res.place <= 5 ? 30 : 0) + Math.min(60, (res.time / 60) * 8)) * f);
   const out = addXp(xp);
+  const meta = onMatch(res, xp);
   ensureMissions();
   for (const m of SAVE.missions.list) { if (m.claimed) continue; const d = POOL.find((p) => p.id === m.id); m.prog = d.wave ? Math.min(m.g, Math.max(m.prog, res.wave || 0)) : Math.min(m.g, m.prog + d.gain(res)); }
   save();
   const rank = submitScore(res), ach = checkAch(res);
-  return { xp, lvl: out.lvl, up: out.up, lvlCoins: out.coins, rank, ach };
-}
-
-export function addXp(n) {
-  const before = levelInfo().lvl; SAVE.xp += n; const after = levelInfo().lvl, coins = levelCoins(before, after);
-  SAVE.coins += coins; return { lvl: after, up: after > before, coins };
+  return { xp, lvl: out.lvl, up: out.up, lvlCoins: out.coins, lvlGems: out.gems, rank, ach, meta };
 }
 
 // ---- conquistas ----
@@ -60,23 +53,23 @@ const ST = () => SAVE.stats;
 export const ACH = [
   { id: 'first', name: 'Primeiro Sangue',   desc: 'Elimine 1 jogador',                               reward: 30,  prog: () => [ST().kills, 1] },
   { id: 'k25',   name: 'Caçador',           desc: 'Some 25 abates',                                  reward: 80,  prog: () => [ST().kills, 25] },
-  { id: 'k100',  name: 'Lenda da Ilha',     desc: 'Some 100 abates',                                 reward: 220, prog: () => [ST().kills, 100] },
-  { id: 'win1',  name: 'Último de Pé',      desc: 'Vença uma partida',                               reward: 120, prog: () => [ST().wins, 1] },
-  { id: 'win5',  name: 'Campeão',           desc: 'Vença 5 partidas',                                reward: 300, prog: () => [ST().wins, 5] },
+  { id: 'k100',  name: 'Lenda da Ilha',     desc: 'Some 100 abates',                                 reward: 220, gem: 10, prog: () => [ST().kills, 100] },
+  { id: 'win1',  name: 'Último de Pé',      desc: 'Vença uma partida',                               reward: 120, gem: 5, prog: () => [ST().wins, 1] },
+  { id: 'win5',  name: 'Campeão',           desc: 'Vença 5 partidas',                                reward: 300, gem: 10, prog: () => [ST().wins, 5] },
   { id: 'sharp', name: 'Mira Afiada',       desc: 'Termine uma partida com 50%+ de precisão (mín. 20 tiros)', reward: 100, test: (r) => r && r.shots >= 20 && r.hits / r.shots >= 0.5 },
   { id: 'head10', name: 'Cabeça Fria',      desc: 'Acerte 10 tiros na cabeça',                       reward: 90,  prog: () => [ST().heads, 10] },
   { id: 'nade',  name: 'Chef de Granadas',  desc: 'Elimine alguém com granada',                      reward: 80,  prog: () => [ST().nades, 1] },
   { id: 'surv',  name: 'Sobrevivente',      desc: 'Sobreviva 10 minutos em uma partida',             reward: 100, test: (r) => r && r.time >= 600 },
-  { id: 'squad', name: 'Irmandade',         desc: 'Vença uma partida de Squad 4x4',                  reward: 150, test: (r) => r && r.mode === 'squad' && r.win },
+  { id: 'squad', name: 'Irmandade',         desc: 'Vença uma partida de Squad 4x4',                  reward: 150, gem: 5, test: (r) => r && r.mode === 'squad' && r.win },
   { id: 'zw5',   name: 'Noite Longa',       desc: 'Chegue à onda 5 no modo Zumbi',                   reward: 150, prog: () => [ST().bestWave, 5] },
-  { id: 'zw10',  name: 'Apocalipse',        desc: 'Chegue à onda 10 no modo Zumbi',                  reward: 300, prog: () => [ST().bestWave, 10] },
-  { id: 'z100',  name: 'Exterminador',      desc: 'Elimine 100 zumbis',                              reward: 200, prog: () => [ST().zkills, 100] },
+  { id: 'zw10',  name: 'Apocalipse',        desc: 'Chegue à onda 10 no modo Zumbi',                  reward: 300, gem: 10, prog: () => [ST().bestWave, 10] },
+  { id: 'z100',  name: 'Exterminador',      desc: 'Elimine 100 zumbis',                              reward: 200, gem: 5, prog: () => [ST().zkills, 100] },
   { id: 'chest', name: 'Caçador de Baús',   desc: 'Abra 5 baús escondidos',                          reward: 80,  prog: () => [ST().chests, 5] },
   { id: 'vault', name: 'Arrombador',        desc: 'Abra um cofre da cidade',                         reward: 120, prog: () => [ST().vaults, 1] },
   { id: 'drop',  name: 'Entrega Especial',  desc: 'Abra um suprimento aéreo',                        reward: 120, prog: () => [ST().drops, 1] },
   { id: 'emote', name: 'Showman',           desc: 'Use um emote',                                    reward: 40,  prog: () => [ST().emotes, 1] },
   { id: 'modes', name: 'Explorador',        desc: 'Jogue os 5 modos de jogo',                        reward: 150, prog: () => [Object.keys(ST().modes || {}).filter((k) => ST().modes[k] > 0).length, 5] },
-  { id: 'lvl5',  name: 'Veterano',          desc: 'Chegue ao nível 5',                               reward: 150, prog: () => [levelInfo().lvl, 5] },
+  { id: 'lvl5',  name: 'Veterano',          desc: 'Chegue ao nível 5',                               reward: 150, gem: 5, prog: () => [levelInfo().lvl, 5] },
 ];
 export const achDone = (a) => !!(SAVE.ach && SAVE.ach[a.id]);
 // Libera as conquistas cujo critério foi atingido. res = resultado da partida (para critérios por partida). Retorna as novas.
@@ -85,7 +78,7 @@ export function checkAch(res) {
   for (const a of ACH) {
     if (SAVE.ach[a.id]) continue;
     const ok = a.test ? a.test(res) : (() => { const [c, g] = a.prog(); return c >= g; })();
-    if (ok) { SAVE.ach[a.id] = Date.now(); SAVE.coins += a.reward; out.push(a); }
+    if (ok) { SAVE.ach[a.id] = Date.now(); SAVE.coins += a.reward; if (a.gem) SAVE.gems = (SAVE.gems || 0) + a.gem; out.push(a); }
   }
   if (out.length) save();
   return out;
@@ -110,5 +103,6 @@ export function claimMission(i) {
   const ms = ensureMissions(), m = ms.list[i];
   if (!m || m.claimed || m.prog < m.g) return null;
   m.claimed = true; SAVE.coins += m.reward; const out = addXp(40); save();
-  return { coins: m.reward, xp: 40, up: out.up, lvl: out.lvl, lvlCoins: out.coins };
+  giveRewards([{ t: 'pxp', n: 60 }]);
+  return { coins: m.reward, xp: 40, pxp: 60, up: out.up, lvl: out.lvl, lvlCoins: out.coins, lvlGems: out.gems };
 }

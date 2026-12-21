@@ -6,7 +6,7 @@ import { SAVE } from './storage.js';
 import { stepGround, stepAir, openChute, land, SPEED } from './movement.js';
 import { shoot, rayActors } from './combat.js';
 import { tryPickup, useful } from './loot.js';
-import { WEAPONS, EMOTES } from './config.js';
+import { WEAPONS, EMOTE_SLOTS } from './config.js';
 import { CRATE_NAME } from './crates.js';
 import { save } from './storage.js';
 import { VEHICLE_TYPES } from './vehicles3d.js';
@@ -79,7 +79,7 @@ export class PlayerController {
     if (I.pressed('crouch')) p.crouch = !p.crouch;
     // emotes: roda (botão/B) e atalhos 6-9; qualquer movimento, tiro ou pulo interrompe
     if (I.pressed('emote')) m.hud.toggleEmotes();
-    for (let i = 0; i < EMOTES.length; i++) if (I.pressed('emote' + i)) this.startEmote(i);
+    for (let i = 0; i < EMOTE_SLOTS; i++) if (I.pressed('emote' + i)) this.startEmote(i);
     if (I.pressed('trainReset') && m.logic.reset) m.logic.reset();
     if (p.emote) { p.emoteT += dt; if (Math.hypot(I.mx, I.my) > 0.25 || I.held.fire || I.pressed('jump') || p.emoteT > 4.2 || p.useT > 0) p.emote = null; }
     const sprint = I.sprinting && I.my > 0.25 && p.energy > 5 && !p.crouch && !this.scoped && p.useT <= 0 && !I.held.fire;
@@ -110,8 +110,8 @@ export class PlayerController {
 
   startEmote(i) {
     const m = this.m, p = m.player; m.hud.toggleEmotes(false);
-    if (p.state !== 'ground' || p.useT > 0 || p.opening || p.emote) return false;
-    p.emote = EMOTES[i].id; p.emoteT = 0; p.reloadT = 0; this.scoped = false; Audio.play('click'); SAVE.stats.emotes = (SAVE.stats.emotes || 0) + 1; save(); m.onAch(); return true;
+    const eid = SAVE.emoteSlots[i]; if (!eid || p.state !== 'ground' || p.useT > 0 || p.opening || p.emote) return false;
+    p.emote = eid; p.emoteT = 0; p.reloadT = 0; this.scoped = false; Audio.play('click'); SAVE.stats.emotes = (SAVE.stats.emotes || 0) + 1; save(); m.onAch(); return true;
   }
 
   throwGrenade() {

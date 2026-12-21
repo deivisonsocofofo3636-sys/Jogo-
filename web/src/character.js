@@ -1,7 +1,7 @@
 // Personagem 3D articulado (pernas com joelho, braços com IK para empunhar armas).
 import * as THREE from 'three';
 import { box, cyl, sph, caps, part, merge, vcMat } from './geo.js';
-import { CHARACTERS, OUTFITS } from './config.js';
+import { CHARACTERS, OUTFITS, BACKPACKS, WSKINS } from './config.js';
 import { buildWeapon } from './weapons3d.js';
 import { clamp, lerp } from './util.js';
 
@@ -10,10 +10,11 @@ const geoCache = new Map();
 
 const tone = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 
-function makeGeos(ci, oi) {
-  const C = CHARACTERS[ci], O = OUTFITS[oi];
+function makeGeos(ci, oi, bi = 0) {
+  const C = CHARACTERS[ci], O = OUTFITS[oi], B = BACKPACKS[bi] || BACKPACKS[0];
   const jd = tone(O.jacket, 0.72), jl = tone(O.jacket, 1.18), pd = tone(O.pants, 0.7), pl = tone(O.pants, 1.15), sk = tone(C.skin, 0.86), ad = tone(O.accent, 0.8);
   const hairParts = [sph(0.118, C.hair, 0, 0.045, 0.012, 1, 0.62, 1.05), box(0.19, 0.035, 0.05, C.hair, 0, 0.065, -0.1)];
+  if (C.style === 'buzz') hairParts.splice(0, hairParts.length, sph(0.112, C.hair, 0, 0.04, 0.008, 1, 0.5, 1.02));
   if (C.style === 'pony') hairParts.push(caps(0.035, 0.12, C.hair, 0, -0.02, 0.15, 0.5, 0, 0), sph(0.05, C.hair, 0, 0.05, 0.13), sph(0.03, O.accent, 0, 0.07, 0.115));
   if (C.style === 'spiky') for (let i = 0; i < 5; i++) hairParts.push(part(new THREE.ConeGeometry(0.04, 0.12, 5), C.hair, (i - 2) * 0.05, 0.14, -0.01 + (i % 2) * 0.04, 0, 0, (i - 2) * 0.18));
   if (C.style === 'bob') hairParts.push(box(0.27, 0.17, 0.2, C.hair, 0, -0.02, 0.05), box(0.05, 0.14, 0.04, C.hair, -0.12, -0.04, -0.06), box(0.05, 0.14, 0.04, C.hair, 0.12, -0.04, -0.06));
@@ -21,16 +22,26 @@ function makeGeos(ci, oi) {
   if (C.acc === 'cap') acc.push(sph(0.124, O.accent, 0, 0.06, 0.0, 1, 0.55, 1.02), box(0.2, 0.014, 0.13, ad, 0, 0.045, -0.15), sph(0.014, '#ffffff', 0, 0.115, 0));
   if (C.acc === 'goggles') acc.push(box(0.27, 0.03, 0.26, '#1c1f24', 0, 0.055, 0.0), box(0.14, 0.05, 0.03, '#1c1f24', 0, 0.045, -0.115), cyl(0.045, 0.045, 0.03, 10, '#5fe8ff', -0.055, 0.05, -0.12, Math.PI / 2, 0, 0), cyl(0.045, 0.045, 0.03, 10, '#5fe8ff', 0.055, 0.05, -0.12, Math.PI / 2, 0, 0));
   if (C.acc === 'bandana') acc.push(box(0.255, 0.06, 0.245, O.accent, 0, 0.068, 0.01), box(0.05, 0.12, 0.03, O.accent, 0.04, 0.0, 0.135, 0, 0, 0.3), box(0.05, 0.1, 0.03, ad, -0.03, -0.0, 0.14, 0, 0, -0.2));
+  if (C.acc === 'beanie') acc.push(sph(0.132, O.accent, 0, 0.06, 0.005, 1, 0.72, 1.05), box(0.245, 0.045, 0.235, ad, 0, 0.022, 0.0), sph(0.032, '#ffffff', 0, 0.15, 0.0));
+  if (C.acc === 'medic') acc.push(box(0.255, 0.05, 0.245, '#f4f4f4', 0, 0.07, 0.01), box(0.05, 0.016, 0.012, '#d62a2a', 0, 0.072, -0.126), box(0.016, 0.05, 0.012, '#d62a2a', 0, 0.072, -0.126));
+  if (C.acc === 'visor') acc.push(box(0.25, 0.03, 0.24, '#202328', 0, 0.075, 0.01), box(0.2, 0.018, 0.1, O.accent, 0, 0.065, -0.15), box(0.2, 0.04, 0.02, '#3fe0ff', 0, 0.03, -0.12));
+  if (C.acc === 'headset') acc.push(box(0.24, 0.02, 0.03, '#25282e', 0, 0.12, 0.0), box(0.02, 0.1, 0.03, '#25282e', -0.1, 0.08, 0.0, 0, 0, 0.35), box(0.02, 0.1, 0.03, '#25282e', 0.1, 0.08, 0.0, 0, 0, -0.35), cyl(0.05, 0.05, 0.04, 10, '#2a2d33', -0.118, 0.0, 0.0, 0, 0, Math.PI / 2), cyl(0.05, 0.05, 0.04, 10, '#2a2d33', 0.118, 0.0, 0.0, 0, 0, Math.PI / 2), box(0.012, 0.012, 0.09, '#2a2d33', -0.1, -0.04, -0.07), sph(0.016, '#ff5a3a', -0.1, -0.04, -0.12));
   const eye = (x) => [box(0.034, 0.024, 0.01, '#ffffff', x, 0.014, -0.1), box(0.016, 0.02, 0.012, '#1b1b1b', x, 0.014, -0.104), box(0.045, 0.009, 0.012, C.hair, x, 0.04, -0.1)];
   const head = merge([sph(0.105, C.skin, 0, 0, 0, 1, 1.12, 1), ...hairParts, ...acc, ...eye(-0.04), ...eye(0.04),
     box(0.02, 0.032, 0.03, sk, 0, -0.008, -0.108), box(0.04, 0.008, 0.01, '#8a3b2f', 0, -0.048, -0.098), sph(0.026, C.skin, -0.103, 0.0, 0.0, 0.5, 1, 0.9), sph(0.026, C.skin, 0.103, 0.0, 0.0, 0.5, 1, 0.9)]);
+  // mochila (variantes: forma + cores; índice 0 = visual original que segue a roupa)
+  const pm = B.main || ad, pt = B.trim || O.accent, ps = B.strap || jd, pk = [];
+  if (B.shape === 'big') pk.push(box(0.34, 0.46, 0.2, pm, 0, 0.34, 0.19), box(0.34, 0.08, 0.22, pt, 0, 0.58, 0.19), box(0.09, 0.22, 0.1, ps, -0.2, 0.27, 0.19), box(0.09, 0.22, 0.1, ps, 0.2, 0.27, 0.19), cyl(0.065, 0.065, 0.36, 8, pt, 0, 0.06, 0.2, 0, 0, Math.PI / 2));
+  else if (B.shape === 'round') pk.push(sph(0.2, pm, 0, 0.34, 0.2, 1.05, 1.2, 0.75), box(0.32, 0.04, 0.2, pt, 0, 0.36, 0.2), sph(0.045, pt, 0, 0.5, 0.27), box(0.08, 0.2, 0.1, ps, -0.19, 0.28, 0.17), box(0.08, 0.2, 0.1, ps, 0.19, 0.28, 0.17));
+  else if (B.shape === 'wings') { pk.push(box(0.26, 0.34, 0.12, pm, 0, 0.32, 0.16), box(0.08, 0.2, 0.1, ps, -0.19, 0.28, 0.17), box(0.08, 0.2, 0.1, ps, 0.19, 0.28, 0.17)); for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) pk.push(box(0.24, 0.055, 0.02, i % 2 ? pt : pm, sd * (0.27 + i * 0.07), 0.56 - i * 0.09, 0.25, 0, sd * 0.25, sd * (-0.3 - i * 0.2))); }
+  else pk.push(box(0.3, 0.38, 0.15, pm, 0, 0.32, 0.17), box(0.3, 0.07, 0.17, pt, 0, 0.52, 0.17), box(0.08, 0.2, 0.1, ps, -0.19, 0.28, 0.17), box(0.08, 0.2, 0.1, ps, 0.19, 0.28, 0.17), cyl(0.06, 0.06, 0.34, 8, B.main ? pt : '#d9d0b8', 0, 0.1, 0.19, 0, 0, Math.PI / 2));
+  const packParts = pk;
   const torso = merge([box(0.36, 0.5, 0.2, O.jacket, 0, 0.3, 0), box(0.37, 0.06, 0.21, O.pants, 0, 0.06, 0), box(0.4, 0.045, 0.215, '#24262b', 0, 0.1, 0), box(0.05, 0.04, 0.22, '#e0b84a', 0, 0.1, -0.005),
     box(0.1, 0.1, 0.05, '#3a3f47', -0.14, 0.1, -0.12), box(0.1, 0.1, 0.05, '#3a3f47', 0.14, 0.1, -0.12),
     cyl(0.05, 0.055, 0.1, 8, C.skin, 0, 0.58, 0), box(0.3, 0.05, 0.17, jl, 0, 0.55, 0), box(0.014, 0.38, 0.01, '#e8e8e8', 0, 0.3, -0.103),
     box(0.1, 0.1, 0.02, jd, -0.09, 0.36, -0.105), box(0.1, 0.03, 0.025, O.accent, -0.09, 0.405, -0.106), box(0.1, 0.1, 0.02, jd, 0.09, 0.36, -0.105), box(0.1, 0.03, 0.025, O.accent, 0.09, 0.405, -0.106),
     box(0.36, 0.035, 0.205, O.accent, 0, 0.5, 0), box(0.16, 0.075, 0.1, jl, -0.19, 0.55, 0), box(0.16, 0.075, 0.1, jl, 0.19, 0.55, 0),
-    // mochila
-    box(0.3, 0.38, 0.15, ad, 0, 0.32, 0.17), box(0.3, 0.07, 0.17, O.accent, 0, 0.52, 0.17), box(0.08, 0.2, 0.1, jd, -0.19, 0.28, 0.17), box(0.08, 0.2, 0.1, jd, 0.19, 0.28, 0.17), cyl(0.06, 0.06, 0.34, 8, '#d9d0b8', 0, 0.1, 0.19, 0, 0, Math.PI / 2),
+    ...packParts,
     box(0.05, 0.36, 0.215, '#2a2d33', -0.1, 0.34, 0), box(0.05, 0.36, 0.215, '#2a2d33', 0.1, 0.34, 0)]);
   const vest = merge([box(0.42, 0.4, 0.26, '#2c3036', 0, 0.33, 0), box(0.3, 0.22, 0.02, '#4a525c', 0, 0.37, -0.14), box(0.3, 0.12, 0.02, '#3a414a', 0, 0.2, -0.14), box(0.1, 0.08, 0.02, O.accent, 0, 0.24, -0.15), box(0.09, 0.08, 0.04, '#3a414a', -0.14, 0.14, -0.14), box(0.09, 0.08, 0.04, '#3a414a', 0.14, 0.14, -0.14), box(0.43, 0.03, 0.27, '#ff7a1f', 0, 0.5, 0)]);
   const helmet = merge([sph(0.145, '#4a5a3e', 0, 0.02, 0, 1, 0.78, 1.08), box(0.22, 0.014, 0.06, '#2a3228', 0, 0.0, -0.13), box(0.06, 0.04, 0.03, O.accent, 0, 0.07, -0.14), box(0.015, 0.1, 0.02, '#2a3228', -0.125, -0.04, -0.02), box(0.015, 0.1, 0.02, '#2a3228', 0.125, -0.04, -0.02), box(0.05, 0.05, 0.1, '#2a3228', 0, 0.12, 0.0)]);
@@ -40,6 +51,23 @@ function makeGeos(ci, oi) {
   const shin = merge([caps(0.082, 0.3, O.pants, 0, -0.235, 0), box(0.12, 0.11, 0.035, '#2c2f36', 0, -0.06, -0.075), cyl(0.088, 0.09, 0.06, 8, '#2a2f33', 0, -0.37, 0),
     box(0.125, 0.12, 0.3, '#5a3a24', 0, -0.43, -0.05), box(0.13, 0.034, 0.31, '#e8e0d0', 0, -0.495, -0.05), sph(0.062, '#5a3a24', 0, -0.44, -0.2, 1, 0.8, 1), box(0.06, 0.012, 0.1, O.accent, 0, -0.372, -0.06)]);
   return { head, torso, vest, helmet, uarm, farm, thigh, shin };
+}
+
+// Recolore uma arma (cores por vértice, só naquela instância): cores vivas viram o 'accent' da skin, as demais seguem a cor base.
+export function skinWeapon(w, si) {
+  if (!w) return; const col = w.mesh.geometry.attributes.color, a = col.array;
+  if (!w.orig) w.orig = a.slice();
+  const sk = WSKINS[si | 0] || WSKINS[0];
+  if (!sk.base) a.set(w.orig);
+  else {
+    const base = new THREE.Color(sk.base), acc = new THREE.Color(sk.accent), c = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 };
+    for (let i = 0; i < a.length; i += 3) {
+      c.setRGB(w.orig[i], w.orig[i + 1], w.orig[i + 2]).getHSL(hsl);
+      if (hsl.s > 0.5 && hsl.l > 0.18) { const k = 0.75 + hsl.l * 0.5; a[i] = Math.min(1, acc.r * k); a[i + 1] = Math.min(1, acc.g * k); a[i + 2] = Math.min(1, acc.b * k); }
+      else { const k = 0.45 + hsl.l * 1.9; a[i] = Math.min(1, base.r * k); a[i + 1] = Math.min(1, base.g * k); a[i + 2] = Math.min(1, base.b * k); }
+    }
+  }
+  col.needsUpdate = true;
 }
 
 const mk = (g, shadow = true) => { const m = new THREE.Mesh(g, vcMat()); m.castShadow = shadow; return m; };
@@ -75,10 +103,10 @@ export function zombify(char) {
 }
 
 export class Character {
-  constructor(ci = 0, oi = 0) {
-    this.ci = ci; this.oi = oi;
-    const key = ci + '_' + oi;
-    if (!geoCache.has(key)) geoCache.set(key, makeGeos(ci, oi));
+  constructor(ci = 0, oi = 0, opts = {}) {
+    this.ci = ci; this.oi = oi; this.bi = opts.pack | 0; this.wskin = opts.wskin | 0;
+    const key = ci + '_' + oi + '_' + this.bi;
+    if (!geoCache.has(key)) geoCache.set(key, makeGeos(ci, oi, this.bi));
     const G = geoCache.get(key);
     const root = (this.root = new THREE.Group()); root.rotation.order = 'YXZ';
     const hips = (this.hips = new THREE.Group()); hips.position.y = 0.93; root.add(hips);
@@ -109,8 +137,12 @@ export class Character {
     if (id === this.weaponId) return;
     if (this.weapon) { this.holder.remove(this.weapon.mesh); }
     this.weaponId = id; this.weapon = id ? (this.cache = this.cache || {})[id] || (this.cache[id] = buildWeapon(id)) : null;
-    if (this.weapon) this.holder.add(this.weapon.mesh);
+    if (this.weapon) { this.holder.add(this.weapon.mesh); this.applyWSkin(); }
   }
+
+  setWSkin(si) { this.wskin = si | 0; this.applyWSkin(); }
+  // Recolore a arma na mão (cores por vértice, só nesta instância): cores vivas viram o 'accent' da skin, as demais seguem a cor base
+  applyWSkin() { skinWeapon(this.weapon, this.wskin); }
 
   // Emotes: poses procedurais (braços, pernas e tronco) por t segundos
   doEmote(id, t, hipsY) {
@@ -128,6 +160,18 @@ export class Character {
       const j = Math.abs(Math.sin(t * 5)) * k; hipsY = 0.93 + j * 0.16; upper.rotation.x = -0.1 * k;
       arms(0, -2.65 + Math.sin(t * 10) * 0.22 * k, 0, 2.65 - Math.sin(t * 10 + 1) * 0.22 * k, -0.3, 0.3);
       legL.th.rotation.x = -j * 0.35; legR.th.rotation.x = -j * 0.35; legL.sn.rotation.x = -j * 0.7; legR.sn.rotation.x = -j * 0.7;
+    } else if (id === 'salute') {
+      upper.rotation.x = -0.03 * k; head.rotation.x = -0.05 * k; const tw = Math.sin(t * 3) * 0.04 * k;
+      arms(0.05, -0.1, 0.6 * k, 1.25 * k, 0, 2.15 * k + tw);
+    } else if (id === 'clap') {
+      const c = (Math.sin(t * 13) * 0.5 + 0.5) * k; hipsY = 0.93 - Math.abs(Math.sin(t * 6.5)) * 0.02 * k; head.rotation.x = 0.06 * k;
+      arms(1.25 * k, -0.28 * k + c * 0.42, 1.25 * k, 0.28 * k - c * 0.42, 0.95 * k, -0.95 * k);
+    } else if (id === 'spin') {
+      this.hips.rotation.y = t * 7.5; hipsY = 0.93 + Math.abs(Math.sin(t * 3.75)) * 0.05 * k; arms(0, -1.35 * k, 0, 1.35 * k, -0.15, 0.15);
+      legL.th.rotation.z = -0.12 * k; legR.th.rotation.z = 0.12 * k;
+    } else if (id === 'shrug') {
+      const s2 = (0.5 + 0.5 * Math.sin(t * 4)) * k; upper.rotation.z = Math.sin(t * 2) * 0.03 * k; head.rotation.z = Math.sin(t * 2) * 0.12 * k; hipsY = 0.93;
+      arms(0.35 * k, -0.55 * k, 0.35 * k, 0.55 * k, 1.5 * k + s2 * 0.15, -1.5 * k - s2 * 0.15); upper.rotation.x = -0.04 * k;
     } else { // flex
       const pump = Math.sin(t * 6) * 0.14 * k; hipsY = 0.93 - 0.02; upper.rotation.x = 0.08 * k; head.rotation.x = -0.1 * k;
       arms(0, -1.5 * k, 0, 1.5 * k, -1.9 * k - pump, 1.9 * k + pump); legL.th.rotation.z = -0.14 * k; legR.th.rotation.z = 0.14 * k;

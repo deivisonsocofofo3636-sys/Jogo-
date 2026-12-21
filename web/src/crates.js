@@ -119,7 +119,7 @@ export class Crates {
       if (c.state === 'opening') {
         const a = c.opener; const d = a ? Math.hypot(a.pos.x - c.x, a.pos.z - c.z) : 99;
         if (!a || !a.alive || a.state !== 'ground' || d > 3.6 || a.lastHitT > c.startHit) { this.cancel(c); continue; }
-        c.prog += dt; if (c.prog >= c.hold) this.open(c, a);
+        c.prog += dt / ((c.opener && c.opener.ab && c.opener.ab.loot) || 1); if (c.prog >= c.hold) this.open(c, a);
       }
       if (c.lid) { const target = c.state === 'open' ? 1 : c.state === 'opening' ? 0.12 * Math.min(1, c.prog / c.hold * 6) : 0; c.ang += (target - c.ang) * Math.min(1, dt * 5); if (c.kind === 'chest') c.lid.rotation.x = c.ang * 1.9; else c.lid.rotation.y = c.ang * 1.7; }
     }

@@ -14,6 +14,7 @@ import { updateWeaponTimers } from './combat.js';
 import { rollItem } from './loot.js';
 import { Audio } from './audio.js';
 import { recordMatch, checkAch } from './progress.js';
+import { abilityFor } from './economy.js';
 import { makeLogic } from './modes.js';
 import { Crates } from './crates.js';
 import { mulberry32, TAU, clamp } from './util.js';
@@ -34,7 +35,7 @@ export class Match {
     const W = this.world, rnd = mulberry32(this.seed), M = this.mode, drop = M.drop;
     this.logic = makeLogic(this);
     // jogador + bots
-    this.player = new Actor(0, SAVE.name || 'Jogador', true, SAVE.char, SAVE.outfit, SAVE.chute); this.actors.push(this.player);
+    this.player = new Actor(0, SAVE.name || 'Jogador', true, SAVE.char, SAVE.outfit, SAVE.chute, { pack: SAVE.pack, wskin: SAVE.wskin }); this.player.ab = abilityFor(SAVE.char); this.actors.push(this.player);
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < this.botCount; i++) {
       const b = new Actor(i + 1, names[i % names.length] + (i >= names.length ? Math.floor(i / names.length) + 1 : ''), false, Math.floor(Math.random() * CHARACTERS.length), Math.floor(Math.random() * OUTFITS.length), Math.floor(Math.random() * CHUTES.length));
@@ -154,7 +155,7 @@ export class Match {
     SAVE.coins += S.coins; SAVE.stats.matches++; if (M.ranked && win) SAVE.stats.wins++; if (S.mode === 'br') SAVE.stats.best = SAVE.stats.best ? Math.min(SAVE.stats.best, S.place) : S.place; if (S.mode !== 'zombie') SAVE.stats.kills += p.kills; save();
     Audio.engine(false, 0); Audio.wind(0); Audio.rain(0); Audio.play(win ? 'win' : 'lose');
     const pr = recordMatch({ mode: S.mode, wave: S.wave || 0, win, place: S.place, total: S.total, kills: p.kills, dmg: p.dmgDealt, time: this.time, nades: p.nadeKills, shots: p.shots, hits: p.hits, heads: p.heads, xpOverride: S.xpOverride });
-    this.app.onMatchEnd({ ...S, win, acc: p.shots ? Math.round((p.hits / p.shots) * 100) : null, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins, rank: pr.rank, ach: pr.ach });
+    this.app.onMatchEnd({ ...S, win, acc: p.shots ? Math.round((p.hits / p.shots) * 100) : null, kills: p.kills, dmg: Math.round(p.dmgDealt), time: this.time, xp: pr.xp, lvl: pr.lvl, up: pr.up, lvlCoins: pr.lvlCoins, rank: pr.rank, ach: pr.ach, lvlGems: pr.lvlGems, meta: pr.meta });
   }
 
   // conquistas liberadas durante a partida (baús, emotes...)
@@ -200,6 +201,7 @@ export class Match {
     if (a.state !== 'ground' && a.state !== 'vehicle') return;
     const sprinting = a.speed > 6.8; a.energy = clamp(a.energy + (sprinting ? -11 : a.boost > 0 ? 9 : 4.5) * dt, 0, 100);
     if (a.boost > 0) { a.boost -= dt; a.hp = Math.min(100, a.hp + 1.6 * dt); }
+    if (a.ab.regen && a.alive && a.hp < 100 && this.time - a.lastHitT > 6) a.hp = Math.min(100, a.hp + a.ab.regen * dt);
     if (a.energy <= 0 && a.hp > 1) a.hp = Math.max(1, a.hp - 0.2 * dt); // exaustão
     if (!this.zone.inside(a.pos.x, a.pos.z)) { a.zoneAcc = (a.zoneAcc || 0) + this.zone.dmg * dt; if (a.zoneAcc >= 1) { const d = Math.floor(a.zoneAcc); a.zoneAcc -= d; a.hurt(this, d, null, false, 'zona', true); } if (a.isPlayer) this.hud.zoneWarn(true); } else if (a.isPlayer) this.hud.zoneWarn(false);
   }

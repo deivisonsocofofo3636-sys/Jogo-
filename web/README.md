@@ -106,3 +106,16 @@ Grande atualização visual e funcional do menu, sem mexer em sistemas, economia
 - **Perfil:** cartão de patente com progresso para a próxima, abas Estatísticas, Missões, Conquistas, Ranking (pódio por modo) e Histórico das últimas partidas.
 - **Animações:** entrada dos painéis, ripple nos botões, faíscas ao comprar/resgatar, contador de moedas. Em aparelhos de qualidade baixa os efeitos pesados (blur, partículas, pulsos) são desligados automaticamente; respeita "reduzir movimento".
 - Código novo em `src/menukit.js` (patentes, raridade, miniaturas, efeitos).
+
+## Versão 0.7.0 (Economia e Loja)
+Sistema completo de economia, loja, inventário, passe, missões, eventos e presentes. O save `ultimazona.save.v1` continua o mesmo: saves antigos são migrados sem perder nada (ouro, itens, nível, estatísticas, conquistas, histórico).
+- **Duas moedas:** **Ouro** (partidas, missões, recompensas) e **Diamantes** (premium: ganhos no jogo por vitória do dia, níveis, conquistas, passe, eventos, presentes). Os diamantes **não são vendidos por dinheiro real** nesta versão; só se ganham jogando. Saldos no menu, na loja, no inventário e nas telas de recompensa.
+- **Loja** (`src/ui_items.js`): Heróis, Skins, Skins de arma, Mochilas, Paraquedas, Emotes, Pacotes e Grátis. Cada item tem prévia 3D no personagem, nome, descrição, raridade, preço e botão Comprar/Equipar. Compra sem saldo é negada; item comprado já aparece no inventário e (roupas, mochilas, skins de arma e paraquedas) sai equipado. Repetido vira ouro.
+- **Inventário:** todos os itens, bloqueados com "como conseguir", equipar/desequipar, trocar de herói, roda de emotes (4 espaços, até 6).
+- **Heróis:** 8 personagens com história, visual próprio, habilidade especial com 5 níveis de maestria (sobe jogando com o herói), animação de assinatura. Habilidades agem na partida: regeneração, cura rápida, mira firme, saque rápido, corrida tática, etc.
+- **Passe de temporada:** 50 níveis, trilha grátis e premium (500 diamantes), XP por partidas e missões, comprar nível, resgatar tudo. Temporadas de 90 dias; recompensas não resgatadas vão pelo correio ao virar a temporada.
+- **Missões:** diárias, semanais (4 por semana, sorteadas pela semana) e especiais (metas únicas que contam o que já foi jogado).
+- **Eventos** (`src/eventdata.js`, `src/events.js`): 3 eventos que rodam a cada 14 dias, com fichas, 4 desafios, trilha de recompensas por fichas acumuladas, loja de troca com limites e ofertas limitadas. Fichas que sobram viram ouro no correio.
+- **Presentes:** login diário de 7 dias (não libera se o relógio voltar), correio com recompensas, códigos (`ULTIMAZONA`, `BEMVINDO`, `ZONAVERMELHA`, `NATAL2026`) de uso único por save.
+- **Segurança de dados:** toda recompensa é marcada como resgatada antes de pagar; todo gasto confere o saldo; nenhuma recompensa paga duas vezes.
+- Código novo: `catalog.js`, `economy.js`, `levels.js`, `pass.js`, `passdata.js`, `events.js`, `eventdata.js`, `quests.js`, `meta.js`, `uikit.js`, `ui_items.js`, `ui_meta.js`.

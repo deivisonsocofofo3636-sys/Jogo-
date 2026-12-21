@@ -2,7 +2,13 @@
 import * as THREE from 'three';
 import { SAVE } from './storage.js';
 import { CHARACTERS, OUTFITS, CHUTES } from './config.js';
-import { Character } from './character.js';
+import { Character, skinWeapon } from './character.js';
+import { buildWeapon } from './weapons3d.js';
+import { allItems, CAT_ORDER } from './catalog.js';
+import { bal, unclaimedMail, loginState } from './economy.js';
+import { claimableCount as passCount } from './pass.js';
+import { claimableCount as evCount } from './events.js';
+import { readyWeekly, readySpecial } from './quests.js';
 import { buildChute } from './vehicles3d.js';
 import { ensureMissions } from './progress.js';
 
@@ -37,14 +43,19 @@ export const rarityOf = (price) => (price <= 0 ? { k: 'base', n: 'Básico' } : p
 export function rewards() {
   const now = Date.now(), out = [];
   if (now - (SAVE.crateAt || 0) >= HOURS20) out.push({ id: 'crate', go: 'vault', label: 'Cofre grátis', ico: 'chest' });
-  if (now - (SAVE.daily || 0) >= HOURS20) out.push({ id: 'daily', go: 'shop', label: 'Diária +100', ico: 'coin' });
-  const ms = ensureMissions(), n = ms.list.filter((m) => m.prog >= m.g && !m.claimed).length;
+  if (!loginState().done) out.push({ id: 'login', go: 'gifts', tab: 'login', label: 'Login diário', ico: 'gift' });
+  if (now - (SAVE.daily || 0) >= HOURS20) out.push({ id: 'daily', go: 'shop', tab: 'free', label: 'Diária +100', ico: 'coin' });
+  const mail = unclaimedMail(); if (mail) out.push({ id: 'mail', go: 'gifts', tab: 'mail', label: mail + (mail > 1 ? ' presentes no correio' : ' presente no correio'), ico: 'mail', n: mail });
+  const ms = ensureMissions(), n = ms.list.filter((m) => m.prog >= m.g && !m.claimed).length + readyWeekly() + readySpecial();
   if (n) out.push({ id: 'miss', go: 'profile', tab: 'missions', label: n + (n > 1 ? ' missões prontas' : ' missão pronta'), ico: 'target', n });
+  const pc = passCount(); if (pc) out.push({ id: 'pass', go: 'pass', label: pc + (pc > 1 ? ' prêmios do passe' : ' prêmio do passe'), ico: 'star', n: pc });
+  const ec = evCount(); if (ec) out.push({ id: 'event', go: 'events', label: ec + (ec > 1 ? ' prêmios de evento' : ' prêmio de evento'), ico: 'token', n: ec });
   return out;
 }
-// itens que o jogador já consegue comprar com as moedas atuais
+// itens da loja que o jogador já consegue comprar com o ouro e os diamantes atuais
 export function affordable() {
-  let n = 0; for (const o of OUTFITS) if (!SAVE.ownedOutfits.includes(o.id) && o.price <= SAVE.coins) n++; for (const c of CHUTES) if (!SAVE.ownedChutes.includes(c.id) && c.price <= SAVE.coins) n++; return n;
+  let n = 0; for (const c of CAT_ORDER) for (const i of allItems(c)) if (i.src === 'shop' && i.price && !SAVE[{ char: 'ownedChars', outfit: 'ownedOutfits', wskin: 'ownedWskins', pack: 'ownedPacks', chute: 'ownedChutes', emote: 'ownedEmotes' }[c]].includes(i.id) && i.price.n <= bal(i.price.cur)) n++;
+  return n;
 }
 
 // ---------- efeito de toque (ondinha) e explosão de partículas ----------
@@ -94,7 +105,7 @@ export class Thumbs {
     try {
       this.scene.add(obj); obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-      const h = view === 'chute' ? Math.max(size.x, size.y) : size.y, dist = (h * 0.62) / Math.tan((this.cam.fov * Math.PI) / 360) + size.z * 0.5;
+      const h = view === 'chute' ? Math.max(size.x, size.y) : view === 'weapon' ? size.x * 1.12 : size.y, dist = (h * 0.62) / Math.tan((this.cam.fov * Math.PI) / 360) + size.z * 0.5;
       this.cam.position.set(c.x + dist * 0.28, c.y + (view === 'chute' ? size.y * 0.1 : size.y * 0.04), c.z + dist); this.cam.lookAt(c.x, c.y, c.z);
       const r = this.r, prevRT = r.getRenderTarget(), prevClear = r.getClearColor(new THREE.Color()), prevA = r.getClearAlpha(), prevAuto = r.autoClear, prevSh = r.shadowMap.enabled;
       r.shadowMap.enabled = false; r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.autoClear = true; r.clear(); r.render(this.scene, this.cam);
@@ -116,6 +127,11 @@ export class Thumbs {
     if (kind === 'char' || kind === 'outfit') {
       const ch = new Character(kind === 'char' ? id : ctx.char ?? 0, kind === 'char' ? ctx.outfit ?? 0 : id); ch.setWeapon(null); ch.update(0.016, { mode: 'idle', speed: 0, relaxed: true }); ch.root.rotation.y = -0.45;
       url = this.shoot(ch.root, 'body');
+    } else if (kind === 'pack') {
+      const ch = new Character(ctx.char ?? 0, ctx.outfit ?? 0, { pack: id }); ch.setWeapon(null); ch.update(0.016, { mode: 'idle', speed: 0, relaxed: true }); ch.root.rotation.y = Math.PI + 0.5;
+      url = this.shoot(ch.root, 'body');
+    } else if (kind === 'wskin') {
+      const w = buildWeapon('aurora'); skinWeapon(w, id); w.mesh.rotation.y = -Math.PI / 2; const g = new THREE.Group(); g.add(w.mesh); url = this.shoot(g, 'weapon');
     } else if (kind === 'chute') { const g = buildChute(id); url = this.shoot(g, 'chute'); }
     if (url) this.cache.set(key, url); return url;
   }

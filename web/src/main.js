@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TEMPLATE } from './templates.js';
 import { QUALITY, MODES } from './config.js';
 import { SAVE } from './storage.js';
+import { initMeta } from './meta.js';
 import { Input } from './input.js';
 import { setupIcons } from './icons.js';
 import { Audio } from './audio.js';
@@ -38,7 +39,7 @@ const app = {
     const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.enabled = true; r.setClearColor(0x0b0d10);
     this.autoQ = this.detectQuality(); this.Q = QUALITY[this.qualityKey()];
     bar(0.35, 'Montando o cenário do menu...'); await frame();
-    this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute });
+    initMeta(); this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute, pack: SAVE.pack, wskin: SAVE.wskin });
     this.hud = new Hud();
     this.ui = new UI(this);
     this.bindGlobal();

@@ -12,10 +12,22 @@ export const QUALITY = {
 };
 
 export const CHARACTERS = [
-  { id: 0, name: 'Rafa',  role: 'Vanguarda', skin: '#e0ac86', hair: '#2b1e16', style: 'short', acc: 'cap',     build: 1.0 },
-  { id: 1, name: 'Nina',  role: 'Sombra',    skin: '#8d5a3b', hair: '#121212', style: 'pony',  acc: 'goggles', build: 0.93 },
-  { id: 2, name: 'Kaito', role: 'Ferro',     skin: '#f0c8a0', hair: '#1a1a1a', style: 'spiky', acc: 'bandana', build: 1.05 },
-  { id: 3, name: 'Luna',  role: 'Lince',     skin: '#c98e66', hair: '#d6422f', style: 'bob',   acc: 'none',    build: 0.95 },
+  { id: 0, name: 'Rafa',  role: 'Vanguarda',  skin: '#e0ac86', hair: '#2b1e16', style: 'short', acc: 'cap',     build: 1.0,  anim: 'flex',
+    story: 'Ex-guia de trilhas da ilha, Rafa conhece cada atalho entre as cidades. Quando a Zona fechou, foi o primeiro a correr na frente para abrir caminho.' },
+  { id: 1, name: 'Nina',  role: 'Sombra',     skin: '#8d5a3b', hair: '#121212', style: 'pony',  acc: 'goggles', build: 0.93, anim: 'wave',
+    story: 'Cresceu nos telhados do porto e aprendeu a andar sem fazer barulho. Os inimigos só percebem Nina quando já é tarde demais.' },
+  { id: 2, name: 'Kaito', role: 'Ferro',      skin: '#f0c8a0', hair: '#1a1a1a', style: 'spiky', acc: 'bandana', build: 1.05, anim: 'cheer',
+    story: 'Mestre de artes marciais que perdeu o dojo para a Zona. Treinou o corpo até aguentar qualquer tombo e qualquer tiro.' },
+  { id: 3, name: 'Luna',  role: 'Lince',      skin: '#c98e66', hair: '#d6422f', style: 'bob',   acc: 'none',    build: 0.95, anim: 'dance',
+    story: 'A mecânica de armas mais rápida do litoral. Recarrega antes de o adversário piscar e nunca sai de uma luta sem ajustar a arma.' },
+  { id: 4, name: 'Tavo',  role: 'Muralha',    skin: '#6b4429', hair: '#15100b', style: 'buzz',  acc: 'beanie',  build: 1.1,  anim: 'flex',
+    story: 'Bombeiro da cidade velha, carregou meio bairro nas costas durante o primeiro incêndio da Zona. Seu corpo se recupera sozinho quando ninguém está atirando.' },
+  { id: 5, name: 'Iris',  role: 'Médica',     skin: '#f3d2b8', hair: '#5a3bd6', style: 'pony',  acc: 'medic',   build: 0.92, anim: 'wave',
+    story: 'Médica de campo que atendeu os primeiros feridos da ilha. Seus curativos fecham feridas bem mais depressa que o normal.' },
+  { id: 6, name: 'Dante', role: 'Atirador',   skin: '#d9a07a', hair: '#e9e2cc', style: 'spiky', acc: 'visor',   build: 1.0,  anim: 'cheer',
+    story: 'Ex-atleta de tiro esportivo. Respira fundo, firma as mãos e coloca cada bala no mesmo ponto, mesmo em combate.' },
+  { id: 7, name: 'Yara',  role: 'Saqueadora', skin: '#a6693f', hair: '#8a2f1d', style: 'bob',   acc: 'headset', build: 0.97, anim: 'dance',
+    story: 'Arqueóloga que conhece cada esconderijo da ilha. Abre baús e cofres em metade do tempo e sempre sabe onde procurar.' },
 ];
 
 export const OUTFITS = [
@@ -29,6 +41,17 @@ export const OUTFITS = [
   { id: 7, name: 'Rosa Choque',   jacket: '#f0479a', pants: '#3a2f5c', accent: '#ffe14a', price: 550 },
   { id: 8, name: 'Oceano',        jacket: '#1fa7c9', pants: '#1f3d63', accent: '#ffffff', price: 600 },
   { id: 9, name: 'Chama Viva',    jacket: '#ff6a1a', pants: '#3b2a24', accent: '#ffd23a', price: 900 },
+  // v0.7.0: exclusivas e premium (preço/origem em catalog.js)
+  { id: 10, name: 'Guardião Dourado', jacket: '#f5c542', pants: '#2c2a26', accent: '#ffffff', price: 0 },
+  { id: 11, name: 'Sombra Urbana',    jacket: '#23262c', pants: '#1b1d22', accent: '#ff8a1f', price: 0 },
+  { id: 12, name: 'Zona Vermelha',    jacket: '#b3202a', pants: '#3a1a1e', accent: '#ffb02e', price: 0 },
+  { id: 13, name: 'Inverno Polar',    jacket: '#cfe4f5', pants: '#3b5a7a', accent: '#7fe0ff', price: 0 },
+  { id: 14, name: 'Piloto',           jacket: '#8a7a55', pants: '#3f4a3a', accent: '#e8d17a', price: 0 },
+  { id: 15, name: 'Esmeralda Real',   jacket: '#138f6a', pants: '#123a35', accent: '#f5c542', price: 0 },
+  { id: 16, name: 'Cyber Neon',       jacket: '#1b1140', pants: '#101a3a', accent: '#00f0ff', price: 0 },
+  { id: 17, name: 'Lenda da Zona',    jacket: '#ff6a1a', pants: '#17110b', accent: '#ffd23a', price: 0 },
+  { id: 18, name: 'Tigre Dourado',    jacket: '#f0a020', pants: '#3a2a10', accent: '#2b1a05', price: 0 },
+  { id: 19, name: 'Festival',         jacket: '#ff4fa0', pants: '#2a1850', accent: '#3df0c0', price: 0 },
 ];
 
 export const CHUTES = [
@@ -39,6 +62,37 @@ export const CHUTES = [
   { id: 4, name: 'Aurora',      colors: ['#2de2c4', '#7a3bd6'], price: 450 },
   { id: 5, name: 'Bandeira',    colors: ['#2fb34a', '#ffd23a'], price: 500 },
   { id: 6, name: 'Brasa',       colors: ['#e0382c', '#25272b'], price: 650 },
+  { id: 7, name: 'Asa Dourada', colors: ['#f5c542', '#7a4a10'], price: 0 },
+  { id: 8, name: 'Galáxia',     colors: ['#2a1a6a', '#c25bff'], price: 0 },
+  { id: 9, name: 'Fogo e Gelo', colors: ['#ff6a1a', '#4ac8ff'], price: 0 },
+  { id: 10, name: 'Verde Floresta', colors: ['#2f7a3a', '#d8e8a0'], price: 0 },
+  { id: 11, name: 'Tigre',      colors: ['#f0a020', '#1a1a1a'], price: 0 },
+  { id: 12, name: 'Pirata',     colors: ['#1a1a1a', '#e8e8e8'], price: 0 },
+];
+
+// Skins de arma (recolorem a arma do jogador) e mochilas (v0.7.0)
+export const WSKINS = [
+  { id: 0, name: 'Original',       base: null,      accent: null },
+  { id: 1, name: 'Brasa',          base: '#3a1f12', accent: '#ff6a1a' },
+  { id: 2, name: 'Gelo',           base: '#9fc4dc', accent: '#2fb4ff' },
+  { id: 3, name: 'Floresta',       base: '#43592e', accent: '#c9d86a' },
+  { id: 4, name: 'Ouro Real',      base: '#c9a227', accent: '#fff1b0' },
+  { id: 5, name: 'Neon Roxo',      base: '#2a1a5a', accent: '#2de2c4' },
+  { id: 6, name: 'Dragão Rubro',   base: '#2a0f10', accent: '#ff3b2f' },
+  { id: 7, name: 'Aurora Boreal',  base: '#173a45', accent: '#6dffb0' },
+  { id: 8, name: 'Preto Fosco',    base: '#17181b', accent: '#8d96a3' },
+  { id: 9, name: 'Tigre',          base: '#7a4a10', accent: '#ffd23a' },
+];
+export const BACKPACKS = [
+  { id: 0, name: 'Original',        main: null,      trim: null,      strap: null,      shape: 'std' },
+  { id: 1, name: 'Tático Preto',    main: '#25272b', trim: '#ff8a1f', strap: '#16171a', shape: 'std' },
+  { id: 2, name: 'Militar',         main: '#5b7340', trim: '#d6e06a', strap: '#3a4a28', shape: 'std' },
+  { id: 3, name: 'Aventureiro',     main: '#b5472a', trim: '#f0d9a0', strap: '#4a2012', shape: 'big' },
+  { id: 4, name: 'Ouro Maciço',     main: '#f5c542', trim: '#fff1b0', strap: '#a77a10', shape: 'round' },
+  { id: 5, name: 'Neon',            main: '#2a1a5a', trim: '#2de2c4', strap: '#12082a', shape: 'big' },
+  { id: 6, name: 'Asas de Fênix',   main: '#ff6a1a', trim: '#ffd23a', strap: '#7a1f00', shape: 'wings' },
+  { id: 7, name: 'Escolar Laranja', main: '#ff8a1f', trim: '#ffffff', strap: '#7a3a05', shape: 'std' },
+  { id: 8, name: 'Tigre',           main: '#f0a020', trim: '#1a1a1a', strap: '#5a3a10', shape: 'big' },
 ];
 
 export const WEAPONS = {
@@ -128,7 +182,15 @@ export const ABILITIES = [
   { name: 'Passo Sombrio',  desc: 'Tiros e passos 40% mais silenciosos para os inimigos', quiet: 0.6 },
   { name: 'Pele de Ferro',  desc: 'Recebe 10% menos dano', armor: 0.9 },
   { name: 'Mãos Rápidas',   desc: 'Recarrega 20% mais rápido', reload: 0.8 },
+  { name: 'Regeneração',    desc: 'Recupera vida sozinho após 6 s sem levar dano', regen: 0.5 },
+  { name: 'Primeiros Socorros', desc: 'Usa bandagem e kit médico 25% mais rápido', heal: 0.75 },
+  { name: 'Mão Firme',      desc: 'Tiros 15% mais precisos (menos espalhamento)', spread: 0.85 },
+  { name: 'Faro de Saque',  desc: 'Abre baús, cofres e suprimentos 40% mais rápido', loot: 0.6 },
 ];
+
+// Nível de habilidade por personagem (maestria): XP acumulado jogando com ele.
+export const MASTERY = [0, 120, 320, 620, 1000]; // XP mínimo para os níveis 1..5
+
 
 // Acessórios de arma (um de cada por arma). ok(arma) diz se encaixa.
 export const ATTACH = {
@@ -142,7 +204,12 @@ export const EMOTES = [
   { id: 'wave',  name: 'Acenar' },
   { id: 'cheer', name: 'Comemorar' },
   { id: 'flex',  name: 'Pose forte' },
+  { id: 'salute', name: 'Continência' },
+  { id: 'clap',   name: 'Aplauso' },
+  { id: 'spin',   name: 'Giro' },
+  { id: 'shrug',  name: 'Sem noção' },
 ];
+export const EMOTE_SLOTS = 6; // quantos emotes cabem na roda da partida
 
 // Suprimentos aéreos (só nos modos com zona)
 export const AIRDROP = { first: 85, every: 140, max: 3 };

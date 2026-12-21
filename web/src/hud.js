@@ -1,5 +1,5 @@
 // HUD da partida: barras, munição, minimapa, mapa grande, mochila, killfeed, avisos e indicadores.
-import { WEAPONS, AMMO, ARMOR, CONSUMABLES, MAP, ZONE_PHASES, ATTACH } from './config.js';
+import { WEAPONS, AMMO, ARMOR, CONSUMABLES, MAP, ZONE_PHASES, ATTACH, EMOTES, EMOTE_SLOTS } from './config.js';
 import { iconKey, icoHTML, setIconVars } from './icons.js';
 import { SAVE } from './storage.js';
 import { SETTLEMENTS } from './terrain.js';
@@ -25,7 +25,9 @@ export class Hud {
     });
   }
 
-  attach(match) { this.match = match; applyXhair(this.el.cross, SAVE.settings); this.el.dnum.innerHTML = ''; this.el.feed.innerHTML = ''; this.closeOverlays(); this.setMode('plane'); this.dead = false; this.toggleEmotes(false); }
+  attach(match) { this.match = match; applyXhair(this.el.cross, SAVE.settings); this.el.dnum.innerHTML = ''; this.el.feed.innerHTML = ''; this.closeOverlays(); this.setMode('plane'); this.dead = false; this.fillEmotes(); this.toggleEmotes(false); }
+  // roda de emotes: os emotes equipados no Inventário (até 6), com atalhos 6 7 8 9 0 -
+  fillEmotes() { const box = this.el.emotes && this.el.emotes.querySelector('div'); if (!box) return; const keys = ['6', '7', '8', '9', '0', '-']; box.innerHTML = SAVE.emoteSlots.slice(0, EMOTE_SLOTS).map((id, i) => { const e = EMOTES.find((x) => x.id === id); return e ? `<button class="btn small" data-act="emote${i}" data-k="${keys[i]}"><span>${e.name}</span></button>` : ''; }).join(''); }
   setMode(m) { this.mode = m; this.root.className = 'm-' + (m === 'chute' ? 'chute' : m) + (m === 'chute' ? '' : ''); if (m === 'dead') { this.el.scopev.classList.remove('on'); } }
 
   toggleEmotes(force) { const e = this.el.emotes; if (!e) return; const on = force == null ? !e.classList.contains('open') : !!force; e.classList.toggle('open', on); }

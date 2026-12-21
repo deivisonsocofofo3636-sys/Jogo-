@@ -6,7 +6,7 @@ import { buildChute } from './vehicles3d.js';
 import { clamp } from './util.js';
 
 export class Actor {
-  constructor(id, name, isPlayer, ci, oi, chute) {
+  constructor(id, name, isPlayer, ci, oi, chute, opts = {}) {
     this.id = id; this.name = name; this.isPlayer = isPlayer; this.isBot = !isPlayer;
     this.ci = ci; this.oi = oi; this.chuteIdx = chute; this.team = id; this.ab = ABILITIES[ci] || {}; this.isDummy = false; this.isZombie = false; this.emote = null; this.emoteT = 0; this.reloadDur = 1;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.vy = 0;
@@ -18,7 +18,7 @@ export class Actor {
     this.kills = 0; this.shots = 0; this.hits = 0; this.heads = 0; this.dmgDealt = 0; this.placement = 0; this.deathT = 0;
     this.crouch = false; this.sprint = false; this.reloadT = 0; this.fireCd = 0; this.useT = 0; this.useItem = null; this.recoil = 0;
     this.speed = 0; this.boost = 0; this.vehicle = null; this.lastHit = null; this.lastHitT = -99; this.flash = 0;
-    this.char = new Character(ci, oi); this.char.root.userData.actor = this;
+    this.char = new Character(ci, oi, opts); this.char.root.userData.actor = this;
     this.chute = buildChute(chute); this.chute.visible = false; this.chuteK = 0;
     this.root = new THREE.Group(); this.root.add(this.char.root, this.chute);
     this.lootedAt = 0; this.stepT = 0;
@@ -73,7 +73,7 @@ export class Actor {
     const c = CONSUMABLES[id]; if (!c || this.items[id] <= 0 || this.useT > 0) return false;
     if (id !== 'energy' && this.hp >= c.cap) return false;
     if (id === 'energy' && this.energy >= 100) return false;
-    this.useItem = id; this.useT = c.time; this.reloadT = 0; return true;
+    this.useItem = id; this.useT = id === 'energy' ? c.time : c.time * (this.ab.heal || 1); this.reloadT = 0; return true;
   }
   finishUse() {
     const id = this.useItem, c = CONSUMABLES[id]; if (!id) return;

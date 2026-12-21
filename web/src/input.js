@@ -4,7 +4,7 @@ import { SAVE } from './storage.js';
 
 const KEYMAP = {
   Space: 'jump', KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyE: 'interact', KeyF: 'interact', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause',
-  Digit1: 'slot0', Digit2: 'slot1', Digit3: 'useBandage', Digit4: 'useMedkit', Digit5: 'useEnergy', KeyQ: 'heal', KeyV: 'vehicle', KeyX: 'chute', KeyG: 'throwNade', KeyT: 'view', KeyB: 'emote', Digit6: 'emote0', Digit7: 'emote1', Digit8: 'emote2', Digit9: 'emote3',
+  Digit1: 'slot0', Digit2: 'slot1', Digit3: 'useBandage', Digit4: 'useMedkit', Digit5: 'useEnergy', KeyQ: 'heal', KeyV: 'vehicle', KeyX: 'chute', KeyG: 'throwNade', KeyT: 'view', KeyB: 'emote', Digit6: 'emote0', Digit7: 'emote1', Digit8: 'emote2', Digit9: 'emote3', Digit0: 'emote4', Minus: 'emote5',
 };
 // teclas que indicam que há um teclado físico em uso
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', ...Object.keys(KEYMAP)]);

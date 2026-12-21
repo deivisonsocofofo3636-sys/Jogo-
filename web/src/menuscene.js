@@ -4,6 +4,8 @@ import { Layer, addBuilding, addCar, addCrate, addLamp } from './lbuilder.js';
 import { textures, FACADE_DEFS } from './textures.js';
 import { Sky } from './sky.js';
 import { Character } from './character.js';
+import { CHARACTERS } from './config.js';
+import { SAVE } from './storage.js';
 import { buildChute } from './vehicles3d.js';
 import { mulberry32, lerp } from './util.js';
 
@@ -15,7 +17,7 @@ export class MenuScene {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
     this.sky = new Sky(this.scene, null, Math.PI); this.sky.setTime(0.93);
     this.scene.fog.near = 25; this.scene.fog.far = 250; this.scene.fog.color.set('#c98a63'); this.sky.sun.castShadow = false; this.sky.hemi.intensity = 0.8;
-    this.t = 0; this.spin = 0; this.spinV = 0; this.frame = { x: 1.9, y: 0, z: 1.0, cx: 0.5, cy: 1.25, cz: 5.4, lx: -0.9, ly: 0.95, lz: -7 }; this.target = { ...this.frame }; this.cur = { ...this.frame };
+    this.t = 0; this.back = 0; this.backOn = false; this.spin = 0; this.spinV = 0; this.frame = { x: 1.9, y: 0, z: 1.0, cx: 0.5, cy: 1.25, cz: 5.4, lx: -0.9, ly: 0.95, lz: -7 }; this.target = { ...this.frame }; this.cur = { ...this.frame };
     this.build(); this.buildStage(); this.setLook(look); this.ready = true; this.idleT = 7;
     const key = new THREE.DirectionalLight(0xffd2a8, 1.1); key.position.set(-4, 4, 6); this.scene.add(key);
     const fill = new THREE.DirectionalLight(0x8fb4ff, 0.55); fill.position.set(5, 2, 3); this.scene.add(fill);
@@ -84,10 +86,10 @@ export class MenuScene {
   celebrate(big) { this.popT = 0.0001; this.flashT = 0.0001; if (big) this.spinV += 12; }
 
   setLook(look) {
-    const changed = this.ready && this.look && (this.look.char !== look.char || this.look.outfit !== look.outfit);
+    const changed = this.ready && this.look && (this.look.char !== look.char || this.look.outfit !== look.outfit || this.look.pack !== look.pack || this.look.wskin !== look.wskin);
     this.look = { ...look };
     if (this.char) this.scene.remove(this.char.root);
-    this.char = new Character(look.char, look.outfit); this.char.setWeapon('aurora'); this.char.update(0.016, { mode: 'idle', speed: 0, relaxed: true });
+    this.char = new Character(look.char, look.outfit, { pack: look.pack, wskin: look.wskin }); this.char.setWeapon('aurora'); this.char.update(0.016, { mode: 'idle', speed: 0, relaxed: true });
     this.scene.add(this.char.root); this.showChute(this.look.showChute);
     if (changed) this.pop();
   }
@@ -107,6 +109,11 @@ export class MenuScene {
     this.frameMode = mode; if (f) this.target = { ...this.target, ...f, y: 0 };
   }
 
+  // sorteia uma animação de espera: a do personagem (mais vezes) ou um emote equipado
+  idlePick() { const sig = (CHARACTERS[this.look.char] || {}).anim || 'wave', pool = [sig, sig, ...SAVE.emoteSlots]; return pool[Math.floor(Math.random() * pool.length)]; }
+  setZone(l, r, W) { this.zone = (r - l >= 90 && W > 0) ? ((l + r) / 2 / W) * 2 - 1 : null; }
+  // mostra o personagem de costas (para ver a mochila) ou de frente
+  showBack(on) { this.backOn = !!on; }
   playEmote(id) { this.emote = id; this.emoteT = 0; }
   update(dt) {
     this.t += dt; const c = this.cur, g = this.target, k = Math.min(1, dt * 3.2);
@@ -116,11 +123,14 @@ export class MenuScene {
     this.camera.position.set(c.cx + sway + (this.px || 0) * 0.25, c.cy + bob + (this.py || 0) * 0.12, c.cz); this.camera.lookAt(c.lx + sway * 0.6, c.ly, c.lz);
     // pulo e escala ao trocar de personagem/roupa
     let sc = 1, hop = 0; if (this.popT < 1) { this.popT = Math.min(1, this.popT + dt / 0.6); const x = this.popT - 1, k = 1 + 2.4 * x * x * x + 1.4 * x * x; sc = 0.8 + 0.2 * k; hop = Math.sin(this.popT * Math.PI) * 0.14; }
-    this.char.root.scale.setScalar(sc); this.char.root.position.set(c.x, hop, c.z); this.char.root.rotation.y = Math.PI - 0.55 + this.spin;
-    this.stage.position.set(c.x, 0, c.z); this.stage.visible = this.frameMode !== 'chute'; this.ring1.material.opacity = 0.8 + Math.sin(this.t * 2.4) * 0.2; this.ticks.rotation.y = this.t * 0.35; this.beam.material.opacity = 0.065 + Math.sin(this.t * 1.3) * 0.015;
+    // centraliza o personagem na área livre entre a lista e a placa (this.zone = centro em coordenadas -1..1)
+    let zo = 0; if (this.zone != null) { this.camera.updateMatrixWorld(); const P = (this._pz || (this._pz = new THREE.Vector3())).set(c.x, 1, c.z), M = this.camera.matrixWorldInverse, depth = -P.clone().applyMatrix4(M).z; P.project(this.camera); zo = (this.zone - P.x) * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect * depth; }
+    this.zoff = (this.zoff || 0) + (zo - (this.zoff || 0)) * Math.min(1, dt * 5); const me = this.camera.matrixWorld.elements, zx = me[0] * this.zoff, zz = me[2] * this.zoff;
+    this.char.root.scale.setScalar(sc); this.char.root.position.set(c.x + zx, hop, c.z + zz); this.back += ((this.backOn ? 3.3 : 0) - this.back) * Math.min(1, dt * 4.5); this.char.root.rotation.y = Math.PI - 0.55 + this.spin + this.back;
+    this.stage.position.set(c.x + zx, 0, c.z + zz); this.stage.visible = this.frameMode !== 'chute'; this.ring1.material.opacity = 0.8 + Math.sin(this.t * 2.4) * 0.2; this.ticks.rotation.y = this.t * 0.35; this.beam.material.opacity = 0.065 + Math.sin(this.t * 1.3) * 0.015;
     if (this.flashT > 0) { this.flashT += dt / 0.75; if (this.flashT >= 1) { this.flashT = 0; this.flash.visible = false; } else { this.flash.visible = true; const f = this.flashT; this.flash.scale.setScalar(0.9 + f * 2.2); this.flash.material.opacity = (1 - f) * 0.9; } }
     // animação de espera: de tempos em tempos o personagem acena, comemora ou faz pose
-    this.idleT -= dt; if (this.idleT <= 0) { this.idleT = 9 + Math.random() * 7; if (!this.emote && this.frameMode === 'menu' && Math.abs(this.spinV) < 0.5 && !this.look.showChute) this.playEmote(['wave', 'flex', 'cheer', 'wave', 'dance'][Math.floor(Math.random() * 5)]); }
+    this.idleT -= dt; if (this.idleT <= 0) { this.idleT = 9 + Math.random() * 7; if (!this.emote && this.frameMode === 'menu' && Math.abs(this.spinV) < 0.5 && !this.look.showChute) this.playEmote(this.idlePick()); }
     if (this.emote) { this.emoteT += dt; if (this.emoteT > 4.2) this.emote = null; }
     this.char.update(dt, { mode: 'idle', speed: 0, relaxed: !this.look.showChute, emote: this.emote, emoteT: this.emoteT });
     if (this.chute) { this.chute.rotation.y += dt * 0.2; }

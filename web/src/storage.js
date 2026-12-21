@@ -12,6 +12,27 @@ const defaults = () => ({
   ownedOutfits: [0],
   ownedChutes: [0],
   daily: 0,
+  // v0.7.0: economia (Ouro = coins), diamantes, inventário, passe, eventos, recompensas
+  gems: 0,
+  ownedChars: [0, 1, 2, 3],
+  ownedWskins: [0],
+  ownedPacks: [0],
+  ownedEmotes: ['dance', 'wave', 'cheer', 'flex'],
+  emoteSlots: ['dance', 'wave', 'cheer', 'flex'],
+  wskin: 0,
+  pack: 0,
+  cxp: {},
+  pass: { season: 0, xp: 0, premium: false, free: [], prem: [] },
+  login: { streak: 0, last: '' },
+  mail: [],
+  codes: {},
+  weekly: null,
+  special: {},
+  ev: { key: '', tok: 0, earned: 0, claimed: [], ch: [], prog: {}, bought: {}, offers: {} },
+  bundles: {},
+  freeGot: {},
+  firstWin: '',
+  welcomed: false,
   matchSize: 10,
   mode: 'br',
   ach: {},
@@ -30,7 +51,13 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      return { ...d, ...s, stats: { ...d.stats, ...(s.stats || {}) }, settings: { ...d.settings, ...(s.settings || {}) } };
+      const out = { ...d, ...s, stats: { ...d.stats, ...(s.stats || {}) }, settings: { ...d.settings, ...(s.settings || {}) } };
+      // campos novos de objetos aninhados (saves antigos)
+      out.pass = { ...d.pass, ...(s.pass || {}) }; out.login = { ...d.login, ...(s.login || {}) }; out.ev = { ...d.ev, ...(s.ev || {}) };
+      for (const k of ['ownedChars', 'ownedWskins', 'ownedPacks', 'ownedEmotes', 'emoteSlots', 'mail']) if (!Array.isArray(out[k])) out[k] = d[k];
+      for (const k of ['ownedChars', 'ownedWskins', 'ownedPacks']) if (!out[k].includes(0)) out[k].unshift(0);
+      for (const c of [0, 1, 2, 3]) if (!out.ownedChars.includes(c)) out.ownedChars.push(c); // personagens originais continuam seus
+      return out;
     }
   } catch (e) { /* sem armazenamento disponível */ }
   return d;
