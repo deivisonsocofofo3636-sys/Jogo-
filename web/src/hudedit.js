@@ -4,7 +4,7 @@ import { SAVE, save } from './storage.js';
 import { Audio } from './audio.js';
 
 export const HUD_ITEMS = [
-  { id: 'fire', label: 'Atirar' }, { id: 'jump', label: 'Pular' }, { id: 'crouch', label: 'Agachar' }, { id: 'prone', label: 'Deitar' },
+  { id: 'fire', label: 'Atirar' }, { id: 'fire2', label: 'Atirar (esquerda)' }, { id: 'jump', label: 'Pular' }, { id: 'crouch', label: 'Agachar' }, { id: 'prone', label: 'Deitar' },
   { id: 'ice', label: 'Parede de gelo' }, { id: 'reload', label: 'Recarregar' }, { id: 'scope', label: 'Mirar' }, { id: 'shoulder', label: 'Trocar ombro' },
 ];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -13,6 +13,7 @@ const sel = (id) => '.tb.' + id;
 // Aplica o layout salvo nos botões dentro de 'root' (HUD real ou a pré-visualização). Sem entrada = posição padrão do CSS.
 export function applyLayout(root, L = SAVE.settings.hud || {}) {
   if (!root) return;
+  const f2 = root.querySelector('.tb.fire2'); if (f2) f2.classList.toggle('hide', SAVE.settings.fire2 === false);
   for (const it of HUD_ITEMS) {
     const el = root.querySelector(sel(it.id)); if (!el) continue; const c = L[it.id];
     if (!c) { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.translate = el.style.scale = el.style.opacity = ''; continue; }

@@ -967,3 +967,13 @@ html.kbm.nolock #s-game .overlay.show,html.kbm.nolock #s-game .overlay.show *{cu
 .slot.hasico::before{left:2px;width:25px;height:25px;margin-top:-12px}
 /* telas estreitas: armas em cima, itens embaixo (grade, para a altura não esticar e cobrir o personagem) */
 @media (max-aspect-ratio:19/10){#slots{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.slot{grid-column:span 2;min-height:40px}.cons{width:auto;min-height:0;height:30px}}
+
+/* segundo botão de tiro (mão esquerda) e corrida travada */
+.tb.fire2{left:calc(var(--safe-l, 0px) + 3vw);bottom:calc(44vh + var(--safe-b));width:13vh;height:13vh;border-color:rgba(255,138,60,.8);background:radial-gradient(circle at 50% 38%,rgba(255,140,60,.34),rgba(190,60,20,.24))}
+.tb.fire2.hide{display:none}
+#runlock{position:absolute;left:50%;translate:-50% 0;top:23vh;display:none;pointer-events:none;white-space:nowrap;font:900 12px/1 system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(12,15,22,.72);border:1.5px solid rgba(255,176,46,.8);border-radius:999px;padding:8px 14px}
+#runlock span{display:none}
+#touch.arm #runlock,#touch.lock #runlock{display:block}
+#touch.arm #runlock .rl-arm{display:inline}
+#touch.lock:not(.arm) #runlock .rl-on{display:inline}
+#touch.lock #joyBase{opacity:.85!important;border-color:rgba(255,176,46,.85)}

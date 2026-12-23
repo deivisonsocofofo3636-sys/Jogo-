@@ -187,6 +187,7 @@ export class Match {
       const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = a.state === 'fall' || a.state === 'chute' ? 600 : 420, far = dx * dx + dz * dz > lim * lim;
       if (far !== a._far) { a._far = far; a.root.visible = !far; }
       if (far) return;
+      const d2 = dx * dx + dz * dz; a.char.setLod(a.char.lo ? d2 > 26 * 26 : d2 > 32 * 32); // modelo leve para bots longe
     }
     const ch = a.char; let mode = 'ground', extra = {};
     if (a.state === 'plane') mode = 'sit';
@@ -198,7 +199,7 @@ export class Match {
     if (mode === 'ground' || mode === 'idle') { // animação do corpo: direção do movimento, pulo/pouso, recarga, troca, ciclo de ferrolho/pump, arremesso e construção
       const spd = a.speed; let ma = 0; if (spd > 0.35) { const yy = a.yaw, vx = a.vel.x, vz = a.vel.z; ma = Math.atan2((vx * Math.cos(yy) - vz * Math.sin(yy)), (-vx * Math.sin(yy) - vz * Math.cos(yy))); }
       const wd = a.wdef, rl = a.reloadT > 0 && a.reloadDur > 0 ? 1 - a.reloadT / a.reloadDur : -1;
-      extra.moveAng = ma; extra.prone = a.prone; extra.air = !a.onGround; extra.vy = a.vy; extra.jumpT = a.jumpT; extra.landK = a.landT > 0 ? a.landV * Math.sin(Math.PI * clamp(1 - a.landT / 0.32, 0, 1)) : 0;
+      extra.moveAng = ma; extra.slide = a.slideT > 0; extra.prone = a.prone; extra.air = !a.onGround; extra.vy = a.vy; extra.jumpT = a.jumpT; extra.landK = a.landT > 0 ? a.landV * Math.sin(Math.PI * clamp(1 - a.landT / 0.32, 0, 1)) : 0;
       extra.reload = rl; extra.cyc = wd && a.fireCd > 0 && wd.rof > 0.32 ? 1 - a.fireCd / wd.rof : -1;
       extra.swap = a.swapT > 0 ? 1 - a.swapT / a.swapDur : -1; extra.swapFrom = a.swapFrom; extra.swapTo = a.weapon ? a.weapon.id : null;
       extra.throwP = a.throwT > 0 ? 1 - a.throwT / (a.throwDur || 0.55) : -1; extra.buildP = a.buildT > 0 ? 1 - a.buildT / (a.buildDur || 0.5) : -1;

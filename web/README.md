@@ -128,3 +128,11 @@ O save `ultimazona.save.v1` continua o mesmo. O multiplayer online e as contas (
 - **HUD:** armas com munição e barra de recarga, colete/capacete, itens compactos. Corrigido: a barra de vida não aparecia nas versões anteriores.
 - **Gráficos** (`src/gfx.js`): grama que se mexe, vento nas árvores, ondas na água, sombras de contato, luz de contorno nos personagens, poeira, respingos, cápsulas, onda de explosão. Corrigido: o rastro do tiro era desenhado para trás.
 - **Configurações gráficas:** sombras, detalhes do cenário, resolução, efeitos, distância de visão, limite de FPS, distância da câmera. Na qualidade Baixa a grama e o vento ficam desligados.
+
+## Versão 0.8.1 (Personagem e Controles)
+- **Modelo novo** (`src/body.js`): formas arredondadas, rosto, cabelo e acessórios, mãos com luvas, joelheiras, botas; versão leve para bots a mais de ~30 m.
+- **Animações:** pés acompanham o chão, quadril e ombros no passo, inclinação ao acelerar e virar, postura de tiro, recarga com o carregador na mão, troca levando a arma às costas, deslizar.
+- **Controles:** corrida travada (arraste o joystick bem para cima e solte), deslizar (agachar correndo), segundo botão de tiro à esquerda (pode ser desligado ou movido no editor).
+- **Câmera:** não atravessa parede pelo ombro, aproxima na hora e volta suave, segue o corpo sem tremer; o tiro usa a distância real da câmera.
+- Corrigidos dois erros da 0.8.0: a gola cobria o rosto e a mão esquerda não segurava a arma.
+

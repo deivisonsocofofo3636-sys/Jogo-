@@ -16,9 +16,9 @@ export class Actor {
     this.ammo = { light: 0, medium: 0, shell: 0, heavy: 0 };
     this.items = { bandage: 0, medkit: 0, energy: 0, grenade: 0, ice: 0 }; this.iceCd = 0; this.icesBuilt = 0; this.nadeCd = 0; this.nadeKills = 0;
     this.kills = 0; this.shots = 0; this.hits = 0; this.heads = 0; this.dmgDealt = 0; this.placement = 0; this.deathT = 0;
-    this.crouch = false; this.prone = false; this.sprint = false; this.swapT = 0; this.swapDur = 0.42; this.swapFrom = null; this.jumpT = 9; this.landT = 0; this.landV = 0; this.throwT = 0; this.throwDur = 0.55; this.throwPend = null; this.buildDur = 0.5; this.reloadDur = 1; this.buildT = 0; this.moveAng = 0; this.reloadT = 0; this.fireCd = 0; this.useT = 0; this.useItem = null; this.recoil = 0;
+    this.crouch = false; this.prone = false; this.sprint = false; this.swapT = 0; this.swapDur = 0.42; this.swapFrom = null; this.jumpT = 9; this.landT = 0; this.landV = 0; this.throwT = 0; this.throwDur = 0.55; this.slideT = 0; this.slideCd = 0; this.slideDX = 0; this.slideDZ = 0; this.throwPend = null; this.buildDur = 0.5; this.reloadDur = 1; this.buildT = 0; this.moveAng = 0; this.reloadT = 0; this.fireCd = 0; this.useT = 0; this.useItem = null; this.recoil = 0;
     this.speed = 0; this.boost = 0; this.vehicle = null; this.lastHit = null; this.lastHitT = -99; this.flash = 0;
-    this.char = new Character(ci, oi, opts); this.char.root.userData.actor = this;
+    this.char = new Character(ci, oi, isPlayer ? opts : { ...opts, lo: true }); this.char.root.userData.actor = this;
     this.chute = buildChute(chute); this.chute.visible = false; this.chuteK = 0;
     this.root = new THREE.Group(); this.root.add(this.char.root, this.chute);
     this.lootedAt = 0; this.stepT = 0;

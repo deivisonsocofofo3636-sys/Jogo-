@@ -32,7 +32,7 @@ const app = {
     setupIcons();
     const bar = (p, t) => { $('bootbar').style.width = p * 100 + '%'; $('boottxt').textContent = t; };
     bar(0.1, 'Iniciando gráficos...'); await frame();
-    Input.init($('ui')); Input.els.joyBase = $('joyBase'); Input.els.joyKnob = $('joyKnob');
+    Input.init($('ui')); Input.els.joyBase = $('joyBase'); Input.els.joyKnob = $('joyKnob'); Input.els.touch = $('touch');
     const canvas = $('gl');
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !Input.touch, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: TEST });

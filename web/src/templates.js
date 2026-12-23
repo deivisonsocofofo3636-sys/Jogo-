@@ -91,7 +91,7 @@ export const TEMPLATE = `
   </div>
   <div class="rew-stack" id="rew-stack"></div>
   <button class="hero-plate" id="hero-plate" data-go="custom" aria-label="Trocar personagem"><span class="hp-l"><b id="hero-name">Rafa</b><small id="hero-role"></small></span><span class="hp-r">${ICON.shirt}<i>TROCAR</i></span></button>
-  <div class="menu-foot"><span>v0.8.0 · Combate e Gráficos</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.8.1 · Personagem e Controles</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -175,7 +175,7 @@ export const TEMPLATE = `
 
 <section id="s-game" class="screen">
   <div id="hud" class="m-plane">
-    <div id="touch"><div id="joyBase"><div id="joyKnob"></div></div></div>
+    <div id="touch"><div id="joyBase"><div id="joyKnob"></div></div><div id="runlock"><span class="rl-arm">▲ SOLTE PARA TRAVAR</span><span class="rl-on">» CORRIDA TRAVADA</span></div></div>
     <div class="g g-all topleft"><div id="minimap"><canvas id="mini" width="300" height="300"></canvas><i class="north">N</i></div><div id="zoneinfo"><i></i><span id="zonetxt">—</span></div></div>
     <div class="g g-all topcenter"><div class="pill" id="pill-a"><b id="alive">11</b><small id="alive-l">VIVOS</small></div><div class="pill" id="pill-b"><b id="kills">0</b><small id="kills-l">ABATES</small></div><div class="pill" id="pill-c"><b id="pc-v">0</b><small id="pc-l">ONDA</small></div></div>
     <div class="g g-ground g-vehicle g-air" id="compwrap"><canvas id="compass" width="480" height="34"></canvas></div>
@@ -193,6 +193,7 @@ export const TEMPLATE = `
     </div>
     <div class="g g-ground btns">
       <button class="tb fire" data-act="fire">${ICON.fire}</button>
+      <button class="tb fire2" data-act="fire" aria-label="Atirar com a mão esquerda">${ICON.fire}</button>
       <button class="tb jump" data-act="jump">${ICON.jump}</button>
       <button class="tb crouch" data-act="crouch">${ICON.crouch}</button>
       <button class="tb prone" data-act="prone">${ICON.prone}</button>
@@ -227,7 +228,7 @@ export const TEMPLATE = `
 <div id="hudedit" class="he">
   <div class="he-bg"><i class="he-joy"></i><i class="he-map"></i><span class="he-hint">Arraste os botões para onde quiser. Toque em um botão para ajustar tamanho e opacidade.</span></div>
   <div class="he-stage btns">
-    <button class="tb fire">${ICON.fire}</button><button class="tb jump">${ICON.jump}</button><button class="tb crouch">${ICON.crouch}</button><button class="tb prone">${ICON.prone}</button>
+    <button class="tb fire">${ICON.fire}</button><button class="tb fire2">${ICON.fire}</button><button class="tb jump">${ICON.jump}</button><button class="tb crouch">${ICON.crouch}</button><button class="tb prone">${ICON.prone}</button>
     <button class="tb ice">${ICON.ice}<b>3</b></button><button class="tb reload">${ICON.reload}</button><button class="tb scope">${ICON.scope}</button><button class="tb shoulder">${ICON.shoulder}</button>
   </div>
   <div class="he-panel"><b id="he-name">ATIRAR</b>

@@ -42,7 +42,7 @@ const defaults = () => ({
   history: [],
   missions: null,
   stats: { matches: 0, wins: 0, kills: 0, best: 0, dmg: 0, time: 0, nades: 0, big: 0, shots: 0, hits: 0, heads: 0, chests: 0, vaults: 0, drops: 0, emotes: 0, zkills: 0, bestWave: 0, modes: {} },
-  settings: { quality: 'auto', ctrl: 'auto', sens: 1, volume: 0.8, music: true, fps: false, aim: true, invertY: false, camDist: 1, hud: {}, gfx: { shadows: 'auto', detail: 'auto', res: 1, parts: 1, view: 1, fps: 0 }, ...XH_DEFAULT },
+  settings: { quality: 'auto', ctrl: 'auto', sens: 1, volume: 0.8, music: true, fps: false, aim: true, invertY: false, camDist: 1, fire2: true, hud: {}, gfx: { shadows: 'auto', detail: 'auto', res: 1, parts: 1, view: 1, fps: 0 }, ...XH_DEFAULT },
 });
 
 function load() {

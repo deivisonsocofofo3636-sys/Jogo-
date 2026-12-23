@@ -23,12 +23,13 @@ export const Input = {
   keys: {},
   joyId: null, lookId: null, btnIds: new Map(),
   joyOrigin: { x: 0, y: 0 },
+  runLock: false, lockArm: false, // corrida travada: arraste o joystick bem para cima e solte
   els: {},
   onMode: null,
 
   // enabled: os controles da partida respondem; active: há partida em andamento. Ao mudar, o mouse é capturado/solto.
   get enabled() { return this._en; },
-  set enabled(v) { v = !!v; if (v === this._en) return; this._en = v; this.syncCapture(); },
+  set enabled(v) { v = !!v; if (v === this._en) return; this._en = v; if (!v) this.setRunLock(false); this.syncCapture(); },
   get active() { return this._act; },
   set active(v) { v = !!v; if (v === this._act) return; this._act = v; this.syncCapture(); },
 
@@ -37,7 +38,14 @@ export const Input = {
   clearPressed() { this._p = {}; },
   consumeLook() { const r = { x: this.lookDX, y: this.lookDY }; this.lookDX = this.lookDY = 0; return r; },
   takeWheel() { const w = this.wheelDir; this.wheelDir = 0; return w; },
-  reset() { this.mx = this.my = 0; this.lookDX = this.lookDY = 0; this.wheelDir = 0; this._mb = 0; this.kbSprint = false; this.held = { fire: false, sprint: false, handbrake: false, scope: false }; this._p = {}; this.keys = {}; this.joyId = this.lookId = null; this.btnIds.clear(); this.joyUI(false); },
+  reset() { this.mx = this.my = 0; this.lookDX = this.lookDY = 0; this.wheelDir = 0; this._mb = 0; this.kbSprint = false; this.held = { fire: false, sprint: false, handbrake: false, scope: false }; this._p = {}; this.keys = {}; this.joyId = this.lookId = null; this.btnIds.clear(); this.runLock = this.lockArm = false; this.lockUI(); this.joyUI(false); },
+
+  setRunLock(on) {
+    this.lockArm = false;
+    if (!!on !== this.runLock) { this.runLock = !!on; if (on) { this.mx = 0; this.my = 1; } else if (this.joyId === null) this.mx = this.my = 0; }
+    this.lockUI();
+  },
+  lockUI() { const t = this.els.touch; if (!t) return; t.classList.toggle('arm', this.lockArm); t.classList.toggle('lock', this.runLock); },
 
   init(root) {
     this.touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || /[?&]touch=1/.test(location.search);
@@ -73,6 +81,7 @@ export const Input = {
     if (k === this.kbm) return; this.kbm = k;
     document.documentElement.classList.toggle('kbm', k);
     if (!k) { this.keys = {}; this.kbSprint = false; this._mb = 0; if (this.joyId === null) this.mx = this.my = 0; this.held.fire = this.held.scope = false; }
+    else this.setRunLock(false);
     this.syncCapture();
     if (this.onMode) this.onMode(k);
   },
@@ -120,6 +129,7 @@ export const Input = {
       e.preventDefault(); const a = btn.dataset.act; this.btnIds.set(e.pointerId, { act: a, el: btn, lx: e.clientX, ly: e.clientY });
       try { btn.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
       btn.classList.add('on');
+      if (this.runLock && (a === 'crouch' || a === 'prone' || a === 'scope' || a === 'sprint')) this.setRunLock(false);
       if (a === 'fire' || a === 'handbrake') this.held[a] = true;
       else if (a === 'scope') { this.held.scope = !this.held.scope; btn.classList.toggle('active', this.held.scope); }
       else if (a === 'sprint') { this.held.sprint = !this.held.sprint; btn.classList.toggle('active', this.held.sprint); }
@@ -134,7 +144,7 @@ export const Input = {
     }
     e.preventDefault();
     const w = innerWidth;
-    if (e.clientX < w * 0.45 && this.joyId === null) { this.joyId = e.pointerId; this.joyOrigin = { x: e.clientX, y: e.clientY }; this.joyUI(true, e.clientX, e.clientY, 0, 0); }
+    if (e.clientX < w * 0.45 && this.joyId === null) { this.setRunLock(false); this.joyId = e.pointerId; this.joyOrigin = { x: e.clientX, y: e.clientY }; this.joyUI(true, e.clientX, e.clientY, 0, 0); }
     else if (this.lookId === null) { this.lookId = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; }
   },
 
@@ -148,6 +158,7 @@ export const Input = {
     }
     if (e.pointerId === this.joyId) {
       let dx = e.clientX - this.joyOrigin.x, dy = e.clientY - this.joyOrigin.y; const R = 56, l = Math.hypot(dx, dy);
+      const arm = dy < -R * 2.1 && Math.abs(dx) < -dy * 0.6; if (arm !== this.lockArm) { this.lockArm = arm; this.lockUI(); }
       if (l > R) { dx = (dx / l) * R; dy = (dy / l) * R; }
       const l2 = Math.hypot(dx, dy) || 1, mm = Math.min(1, l2 / R), DZ = 0.1, k = mm < DZ ? 0 : (mm - DZ) / (1 - DZ); // zona morta de 10 %
       this.mx = (dx / l2) * k; this.my = (-dy / l2) * k; this.joyUI(true, this.joyOrigin.x, this.joyOrigin.y, dx, dy); e.preventDefault(); return;
@@ -158,10 +169,10 @@ export const Input = {
   },
 
   up(e) {
-    if (e.pointerId === this.joyId) { this.joyId = null; this.mx = this.my = 0; this.joyUI(false); if (this.kbm) this.recompute(); }
+    if (e.pointerId === this.joyId) { const lock = this.lockArm && e.type !== 'pointercancel'; this.joyId = null; this.mx = this.my = 0; this.joyUI(false); this.setRunLock(lock); if (this.kbm) this.recompute(); }
     if (e.pointerId === this.lookId) this.lookId = null;
     const b = this.btnIds.get(e.pointerId);
-    if (b) { this.btnIds.delete(e.pointerId); if (b.act === 'fire' || b.act === 'handbrake') this.held[b.act] = false; b.el.classList.remove('on'); }
+    if (b) { this.btnIds.delete(e.pointerId); if (b.act === 'fire' || b.act === 'handbrake') this.held[b.act] = [...this.btnIds.values()].some((x) => x.act === b.act); b.el.classList.remove('on'); } // há dois botões de tiro
     if (e.pointerType === 'mouse') this.mouseButtons(e.buttons);
   },
 
@@ -186,7 +197,7 @@ export const Input = {
     this.held.handbrake = !!k.Space && this.vehicleMode;
   },
 
-  get sprinting() { return this.held.sprint || this.kbSprint || (this.touch && !this.kbm && Math.hypot(this.mx, this.my) > 0.93); },
+  get sprinting() { return this.held.sprint || this.kbSprint || this.runLock || (this.touch && !this.kbm && Math.hypot(this.mx, this.my) > 0.93); },
   get sens() { return SAVE.settings.sens; },
   get lookScale() { return this.touch && !this.kbm ? 0.0042 : 0.0024; }, // radianos por pixel (sem a sensibilidade)
 };

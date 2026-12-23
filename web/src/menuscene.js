@@ -133,6 +133,7 @@ export class MenuScene {
     this.idleT -= dt; if (this.idleT <= 0) { this.idleT = 9 + Math.random() * 7; if (!this.emote && this.frameMode === 'menu' && Math.abs(this.spinV) < 0.5 && !this.look.showChute) this.playEmote(this.idlePick()); }
     if (this.emote) { this.emoteT += dt; if (this.emoteT > 4.2) this.emote = null; }
     this.char.update(dt, { mode: 'idle', speed: 0, relaxed: !this.look.showChute, emote: this.emote, emoteT: this.emoteT });
+    this.char.root.position.set(c.x + zx, hop, c.z + zz); // a animação zera a posição: recoloca o personagem sobre o palco
     if (this.chute) { this.chute.rotation.y += dt * 0.2; }
     this.lamp.intensity = 5.2 + Math.sin(this.t * 17) * 0.8 + (Math.sin(this.t * 3.1) > 0.92 ? -3 : 0) + Math.random() * 0.6;
     for (const s of this.smoke) { const u = s.userData; u.ph += dt * 0.12; s.position.y = 30 + Math.sin(u.ph) * 4; s.position.x = u.x + Math.sin(u.ph * 0.7) * 6; s.material.opacity = 0.28 + Math.sin(u.ph * 1.3) * 0.06; }
