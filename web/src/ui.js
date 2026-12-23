@@ -232,6 +232,15 @@ export class UI {
       <div class="row-set"><div><b>Sensibilidade da câmera</b><small id="v-sens">${S.sens.toFixed(1)}×</small></div><input type="range" min="0.4" max="2.2" step="0.1" value="${S.sens}" data-rng="sens"></div>
       <div class="row-set"><div><b>Volume</b><small id="v-volume">${Math.round(S.volume * 100)}%</small></div><input type="range" min="0" max="1" step="0.05" value="${S.volume}" data-rng="volume"></div>
       ${tgl('music', 'Música', 'Trilha ambiente no menu')}${tgl('aim', 'Auxílio de mira', 'Ajuda leve ao mirar em inimigos')}${tgl('invertY', 'Inverter eixo Y', 'Inverte cima/baixo da câmera')}${tgl('fps', 'Mostrar FPS', 'Contador de quadros na partida')}
+      <div class="xh-sec"><h4>GRÁFICOS</h4>
+        ${(() => { const G = S.gfx; const seg = (k, opts) => `<div class="seg" data-gseg="${k}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(G[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`; const rng = (k, t, d, mn, mx, st) => `<div class="row-set"><div><b>${t}</b><small id="vg-${k}">${d(G[k])}</small></div><input type="range" min="${mn}" max="${mx}" step="${st}" value="${G[k]}" data-grng="${k}"></div>`; return `
+        <div class="row-set"><div><b>Sombras</b><small>Desligar ajuda em aparelhos simples</small></div>${seg('shadows', [['auto', 'Auto'], ['off', 'Desligadas'], ['on', 'Ligadas']])}</div>
+        <div class="row-set"><div><b>Detalhes do cenário</b><small>Grama, vento nas árvores e ondas na água</small></div>${seg('detail', [['auto', 'Auto'], ['off', 'Desligados'], ['on', 'Ligados']])}</div>
+        ${rng('res', 'Resolução', (v) => Math.round(v * 100) + '%', 0.5, 1, 0.05)}${rng('parts', 'Efeitos e partículas', (v) => Math.round(v * 100) + '%', 0.3, 1, 0.1)}${rng('view', 'Distância de visão', (v) => Math.round(v * 100) + '%', 0.6, 1.3, 0.1)}
+        <div class="row-set"><div><b>Limite de FPS</b><small>Menos quadros poupam bateria</small></div>${seg('fps', [[0, 'Livre'], [30, '30'], [45, '45'], [60, '60']])}</div>`; })()}
+        <div class="row-set"><div><b>Distância da câmera</b><small>Posição da câmera atrás do personagem</small></div><div class="seg" data-camseg>${[[0.85, 'Perto'], [1, 'Normal'], [1.2, 'Longe']].map(([v, t]) => `<button data-v="${v}" class="${S.camDist === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+        <div class="row-set"><div><b>Botões da tela</b><small>Mova, aumente ou deixe transparente cada botão de toque</small></div><button class="btn small" id="btn-hudedit">PERSONALIZAR</button></div>
+      </div>
       <div class="xh-sec"><h4>MIRA</h4>
         <div class="xh-prevs"><div class="xh-prev"><div class="xh" id="xh-p1">${XH_HTML}</div><small>Mira</small></div><div class="xh-prev"><div class="xh" id="xh-p2">${XH_HTML}</div><small>Sobre inimigo</small></div></div>
         <div class="row-set"><div><b>Estilo</b><small>Formato da mira</small></div><div class="seg" id="xh-style">${XH_STYLES.map(([v, t]) => `<button data-v="${v}" class="${S.xStyle === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
@@ -245,6 +254,11 @@ export class UI {
     el.querySelectorAll('[data-tgl]').forEach((t) => t.addEventListener('click', () => { const k = t.dataset.tgl; S[k] = !S[k]; t.classList.toggle('on', S[k]); save(); Audio.play('click'); if (k === 'music') Audio.music(S.music && this.cur !== 'game'); if (this.app.match) this.app.match.aimAssist = S.aim; }));
     el.querySelectorAll('[data-seg]').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S[g.dataset.seg] = b.dataset.v; g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); save(); Audio.play('click'); if (g.dataset.seg === 'quality') this.fx(); if (g.dataset.seg === 'ctrl') Input.applyMode(); else app.applyQuality(); }));
     el.querySelectorAll('[data-rng]').forEach((r) => r.addEventListener('input', () => { const k = r.dataset.rng, v = parseFloat(r.value); S[k] = v; $('v-' + k).textContent = k === 'sens' ? v.toFixed(1) + '×' : Math.round(v * 100) + '%'; if (k === 'volume') Audio.setVolume(v); save(); }));
+    el.querySelectorAll('[data-gseg]').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v; S.gfx[g.dataset.gseg] = isNaN(+v) ? v : +v; g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); save(); Audio.play('click'); app.applyQuality(); }));
+    el.querySelectorAll('[data-grng]').forEach((r) => r.addEventListener('input', () => { const k = r.dataset.grng, v = parseFloat(r.value); S.gfx[k] = v; $('vg-' + k).textContent = Math.round(v * 100) + '%'; save(); }));
+    el.querySelectorAll('[data-grng]').forEach((r) => r.addEventListener('change', () => app.applyQuality()));
+    const cs = el.querySelector('[data-camseg]'); cs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.camDist = +b.dataset.v; cs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); save(); Audio.play('click'); });
+    $('btn-hudedit').addEventListener('click', () => app.hudEditor.open());
     // mira: prévia ao vivo e aplicação imediata no HUD
     const xhRefresh = () => {
       for (const id of ['xh-p1', 'xh-p2']) applyXhair($(id), S);

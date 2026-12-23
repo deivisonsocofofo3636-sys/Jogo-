@@ -2,7 +2,7 @@
 import { clamp, lerp } from './util.js';
 import { Audio } from './audio.js';
 
-export const SPEED = { walk: 4.2, run: 5.8, sprint: 8.2, crouch: 2.3 };
+export const SPEED = { walk: 4.2, run: 5.8, sprint: 8.2, crouch: 2.3, prone: 1.2 };
 
 // wx,wz = velocidade desejada (m/s) no plano. jump = pedir pulo.
 export function stepGround(match, a, wx, wz, dt, jump) {
@@ -24,15 +24,15 @@ export function stepGround(match, a, wx, wz, dt, jump) {
   const rr = Math.hypot(a.pos.x, a.pos.z); if (rr > lim) { a.pos.x *= lim / rr; a.pos.z *= lim / rr; }
   const g = T.getHeight(a.pos.x, a.pos.z);
   if (a.onGround) {
-    if (jump && a.energy > 4) { a.vy = 6.4; a.onGround = false; a.energy -= 4; if (a.isPlayer) Audio.play('jump'); }
-    else if (g < a.pos.y - 0.7) { a.onGround = false; a.vy = 0; }
+    if (jump && a.energy > 4) { a.vy = 6.4; a.onGround = false; a.energy -= 4; a.jumpT = 0; if (a.isPlayer) Audio.play('jump'); }
+    else if (g < a.pos.y - 0.7) { a.onGround = false; a.vy = 0; a.jumpT = 1; }
     else a.pos.y = g >= a.pos.y ? g : Math.max(g, a.pos.y - 14 * dt);
   }
   if (!a.onGround) {
     a.vy -= 20 * dt; a.pos.y += a.vy * dt;
     if (a.pos.y <= g) {
       if (a.vy < -13) a.hurt(match, (-a.vy - 13) * 7, null, false, 'queda', true);
-      a.pos.y = g; a.vy = 0; a.onGround = true; if (a.isPlayer) Audio.play('land', 0.5);
+      a.landT = 0.32; a.landV = Math.min(1, -a.vy / 14); a.pos.y = g; a.vy = 0; a.onGround = true; if (a.isPlayer) Audio.play('land', 0.5);
     }
   }
   a.speed = Math.hypot(a.vel.x, a.vel.z);

@@ -6,9 +6,9 @@ export const MAP = { size: 2048, half: 1024, seg: 256, coast: 850, playR: 960 };
 
 // pr = limite de pixel ratio, scale = multiplicador de resolução.
 export const QUALITY = {
-  low:    { label: 'Baixo', cap: 1.0,  scale: 0.72, shadows: 0,    trees: 0.32, rocks: 0.4, fog: 430, clouds: 0, rain: 350 },
-  medium: { label: 'Médio', cap: 1.25, scale: 1.0,  shadows: 1024, trees: 0.62, rocks: 0.7, fog: 680, clouds: 1, rain: 700 },
-  high:   { label: 'Alto',  cap: 1.75, scale: 1.0,  shadows: 2048, trees: 1.0,  rocks: 1.0, fog: 950, clouds: 1, rain: 1000 },
+  low:    { label: 'Baixo', cap: 1.0,  scale: 0.72, shadows: 0,    trees: 0.32, rocks: 0.4, fog: 430, clouds: 0, rain: 350, detail: 0 },
+  medium: { label: 'Médio', cap: 1.25, scale: 1.0,  shadows: 1024, trees: 0.62, rocks: 0.7, fog: 680, clouds: 1, rain: 700, detail: 1 },
+  high:   { label: 'Alto',  cap: 1.75, scale: 1.0,  shadows: 2048, trees: 1.0,  rocks: 1.0, fog: 950, clouds: 1, rain: 1000, detail: 2 },
 };
 
 export const CHARACTERS = [
@@ -129,6 +129,7 @@ export const CONSUMABLES = {
   medkit:  { name: 'Kit médico', time: 4.5, heal: 100, cap: 100, max: 3, color: '#e0463c' },
   energy:  { name: 'Energético', time: 1.8, heal: 0,   cap: 100, max: 4, color: '#2de2c4' },
   grenade: { name: 'Granada',    time: 0,   heal: 0,   cap: 100, max: 4, color: '#ff9a2e' },
+  ice:     { name: 'Parede de Gelo', time: 0, heal: 0, cap: 100, max: 6, color: '#7fe9ff' },
 };
 
 // Cada fase: espera (s) antes de fechar, duração do fechamento, raio final, dano/s fora da zona.

@@ -1,4 +1,5 @@
 // Última Zona — ponto de entrada: renderizador, carregamento, loop principal e ciclo de vida da partida.
+import { HudEditor } from './hudedit.js';
 import * as THREE from 'three';
 import { TEMPLATE } from './templates.js';
 import { QUALITY, MODES } from './config.js';
@@ -40,7 +41,7 @@ const app = {
     this.autoQ = this.detectQuality(); this.Q = QUALITY[this.qualityKey()];
     bar(0.35, 'Montando o cenário do menu...'); await frame();
     initMeta(); this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute, pack: SAVE.pack, wskin: SAVE.wskin });
-    this.hud = new Hud();
+    this.hud = new Hud(); this.hudEditor = new HudEditor(this);
     this.ui = new UI(this);
     this.bindGlobal();
     this.resize();
@@ -64,7 +65,10 @@ const app = {
   qualityKey() { const q = SAVE.settings.quality; return q === 'auto' || !QUALITY[q] ? this.autoQ : q; },
 
   applyQuality() {
-    const Q = (this.Q = QUALITY[this.qualityKey()]);
+    const B = QUALITY[this.qualityKey()], G = SAVE.settings.gfx || {}, Q = (this.Q = { ...B });
+    Q.shadows = G.shadows === 'off' ? 0 : G.shadows === 'on' ? Math.max(B.shadows, 1024) : B.shadows; Q.scale = B.scale * (G.res || 1); Q.fog = B.fog * (G.view || 1); Q.rain = Math.round(B.rain * (G.parts || 1));
+    if (this.fx) this.fx.density = G.parts || 1;
+    Q.detail = G.detail === 'off' ? 0 : G.detail === 'on' ? Math.max(1, B.detail) : B.detail;
     if (this.world) { this.world.setQuality(Q); this.sky.setShadows(Q.shadows); for (const c of this.sky.clouds) c.visible = !!Q.clouds; }
     this.menu.sky.setShadows(0); this.dyn = 1; this.resize();
   },
@@ -200,6 +204,7 @@ const app = {
 
   loop(t) {
     requestAnimationFrame((x) => this.loop(x));
+    const cap = (SAVE.settings.gfx && SAVE.settings.gfx.fps) || 0; if (cap && t - this.last < 1000 / cap - 3) return; // limite de FPS: o tempo acumula até o próximo quadro
     const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; if (dt <= 0) return;
     const r = this.renderer;
     if (this.mode === 'menu' || (this.mode === 'boot')) { Input.clearPressed(); this.menu.update(dt); r.render(this.menu.scene, this.menu.camera); return; }

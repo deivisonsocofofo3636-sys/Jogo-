@@ -14,7 +14,7 @@ export class BotAI {
     this.mode = 'loot'; this.target = null; this.seenT = -99; this.react = 0; this.scanT = R(); this.wp = []; this.dest = null; this.destT = 0;
     this.lootItem = null; this.lootT = 40 + R() * 40; this.strafe = R() < 0.5 ? 1 : -1; this.strafeT = 1; this.burst = 0; this.burstPause = 0;
     this.avoid = null; this.avoidT = 0; this.stuckT = 0; this.lastP = { x: 0, z: 0, t: 0 }; this.landTarget = { x: 0, z: 0 }; this.jumpRange = 320 + R() * 120; this.blacklist = new Set();
-    this.investigate = null; this.coolHeal = 0; this.yawGoal = bot.yaw; this.ally = false; this.crate = null; this.crateT = 3 + R() * 4; this.crateTO = 45;
+    this.investigate = null; this.iceCd = 4 + R() * 6; this.holdT = 0; this.coolHeal = 0; this.yawGoal = bot.yaw; this.ally = false; this.crate = null; this.crateT = 3 + R() * 4; this.crateTO = 45;
   }
 
   // ---- queda / paraquedas ----
@@ -100,7 +100,7 @@ export class BotAI {
       if (it.kind === 'weapon') s += b.weapons[0] || b.weapons[1] ? 20 + WEAPONS[it.id].rank * 4 : 120;
       else if (it.kind === 'att') s += 14;
       else if (it.kind === 'ammo') { const w = b.weapon; s += w && WEAPONS[w.id].ammo === it.type ? 55 : 8; }
-      else if (it.kind === 'vest' || it.kind === 'helmet') s += 25 + it.lvl * 6; else if (it.id === 'grenade') s += 22; else s += b.hp < 80 ? 25 : 10;
+      else if (it.kind === 'vest' || it.kind === 'helmet') s += 25 + it.lvl * 6; else if (it.id === 'grenade') s += 22; else if (it.id === 'ice') s += 18; else s += b.hp < 80 ? 25 : 10;
       if (s > bs) { bs = s; best = it; }
     }
     return best;
@@ -202,6 +202,15 @@ export class BotAI {
   combat(t, dt) {
     const b = this.b, m = this.m, w = b.weapon, d = b.wdef;
     const dx = t.pos.x - b.pos.x, dz = t.pos.z - b.pos.z, dist = Math.hypot(dx, dz) || 1, ey = b.eyeY, ty = t.pos.y + (t.state === 'vehicle' ? 1.0 : 1.25), dy = ty - ey;
+    // parede de gelo: sob ataque, ergue uma parede entre ele e o inimigo e se abriga (cura/recarrega) por alguns segundos
+    this.iceCd -= dt;
+    if (this.holdT > 0) {
+      this.holdT -= dt; b.yaw += angleDiff(b.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 5);
+      if (b.hp < 75 && this.coolHeal <= 0 && b.useT <= 0 && (b.items.bandage || b.items.medkit)) { this.coolHeal = 3; b.startUse(b.hp < 40 && b.items.medkit ? 'medkit' : b.items.bandage ? 'bandage' : 'medkit'); }
+      if (w && d && w.mag < d.mag * 0.6 && b.ammo[d.ammo] > 0 && b.reloadT <= 0) b.startReload();
+      return;
+    }
+    if (b.items.ice > 0 && this.iceCd <= 0 && m.ice && b.hp < 90 && m.time - b.lastHitT < 1.5 && dist > 7 && dist < 70 && R() < dt * 3 && !m.ice.tryBuild(b, Math.atan2(-dx, -dz))) { this.iceCd = 9 + R() * 8; this.holdT = 2.2 + R() * 2; return; }
     this.mode = 'combat'; this.strafeT -= dt;
     if (!w || (w.mag <= 0 && b.ammo[d.ammo] <= 0)) { // sem arma/munição: foge
       b.yaw += angleDiff(b.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6); this.walk({ x: b.pos.x - dx / dist * 30, z: b.pos.z - dz / dist * 30 }, SPEED.sprint, dt); this.equipBest(); return;

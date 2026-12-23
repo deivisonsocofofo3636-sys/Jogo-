@@ -57,6 +57,8 @@ export class Sky {
   setShadows(size) {
     const on = size > 0;
     if (this.sun.castShadow !== on) { this.sun.castShadow = on; }
+    const ext = size >= 2048 ? 50 : 60, cam = this.sun.shadow.camera; // área menor = sombra mais nítida
+    if (on && cam.right !== ext) { cam.left = cam.bottom = -ext; cam.right = cam.top = ext; cam.updateProjectionMatrix(); }
     if (on && this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
   }
 
@@ -98,7 +100,7 @@ export class Sky {
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sunDir, 160);
     if (this.sun.castShadow) { // estabiliza sombras (snap a texels)
-      const sz = this.sun.shadow.mapSize.x, w = 140 / sz;
+      const sz = this.sun.shadow.mapSize.x, w = (this.sun.shadow.camera.right * 2) / sz;
       this.sun.target.position.x = Math.round(this.sun.target.position.x / w) * w;
       this.sun.target.position.z = Math.round(this.sun.target.position.z / w) * w;
       this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir, 160);

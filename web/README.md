@@ -119,3 +119,12 @@ Sistema completo de economia, loja, inventário, passe, missões, eventos e pres
 - **Presentes:** login diário de 7 dias (não libera se o relógio voltar), correio com recompensas, códigos (`ULTIMAZONA`, `BEMVINDO`, `ZONAVERMELHA`, `NATAL2026`) de uso único por save.
 - **Segurança de dados:** toda recompensa é marcada como resgatada antes de pagar; todo gasto confere o saldo; nenhuma recompensa paga duas vezes.
 - Código novo: `catalog.js`, `economy.js`, `levels.js`, `pass.js`, `passdata.js`, `events.js`, `eventdata.js`, `quests.js`, `meta.js`, `uikit.js`, `ui_items.js`, `ui_meta.js`.
+
+## Versão 0.8.0 (Combate e Gráficos) — Etapa 1 (offline)
+O save `ultimazona.save.v1` continua o mesmo. O multiplayer online e as contas (Etapa 2, com servidor próprio) **ainda não estão no jogo**.
+- **Personagem:** modelo com mais detalhes e animações novas de andar, correr, andar de lado/de costas, agachar, deitar e rastejar, pular, cair, pousar, atirar, recarregar (a escopeta recarrega cartucho por cartucho), ciclo de bombeamento/ferrolho, troca de arma, arremesso e construção.
+- **Parede de gelo** (`src/icewall.js`): botão próprio, surge na frente em 0,3 s, bloqueia tiros, tem colisão, 650 de resistência, dura 28 s, até 3 por jogador. Bots também usam.
+- **Controles e câmera:** botões de deitar, gelo e troca de ombro; câmera com altura suave por postura; zona morta no joystick; editor de botões (posição, tamanho, opacidade, espelhar) em Configurações.
+- **HUD:** armas com munição e barra de recarga, colete/capacete, itens compactos. Corrigido: a barra de vida não aparecia nas versões anteriores.
+- **Gráficos** (`src/gfx.js`): grama que se mexe, vento nas árvores, ondas na água, sombras de contato, luz de contorno nos personagens, poeira, respingos, cápsulas, onda de explosão. Corrigido: o rastro do tiro era desenhado para trás.
+- **Configurações gráficas:** sombras, detalhes do cenário, resolução, efeitos, distância de visão, limite de FPS, distância da câmera. Na qualidade Baixa a grama e o vento ficam desligados.

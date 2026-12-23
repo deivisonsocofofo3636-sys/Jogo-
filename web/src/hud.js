@@ -1,4 +1,5 @@
 // HUD da partida: barras, munição, minimapa, mapa grande, mochila, killfeed, avisos e indicadores.
+import { applyLayout } from './hudedit.js';
 import { WEAPONS, AMMO, ARMOR, CONSUMABLES, MAP, ZONE_PHASES, ATTACH, EMOTES, EMOTE_SLOTS } from './config.js';
 import { iconKey, icoHTML, setIconVars } from './icons.js';
 import { SAVE } from './storage.js';
@@ -14,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 export class Hud {
   constructor() {
     this.root = $('hud'); this.el = {}; this.mode = 'plane'; this.match = null; this.overlay = null; this.miniT = 0; this.bannerT = 0; this.fpsAcc = 0; this.fpsN = 0; this.mapOpen = false; this.gap = 6; this._gapSet = -1; this._rl = -2;
-    for (const id of ['mini', 'zoneinfo', 'zonetxt', 'alive', 'kills', 'feed', 'banner', 'hpfill', 'arfill', 'hptxt', 'enfill', 'slot0', 'slot1', 'c-bandage', 'c-medkit', 'c-energy', 'c-grenade', 'armor', 'prompt', 'cross', 'rld', 'dnum', 'hitm', 'dmg', 'zonev', 'scopev', 'dmgdir', 'kmh', 'alt', 'spd', 'mkd', 'fps', 'bigmap', 'bag-body', 'pl-sub', 'ov-map', 'ov-bag', 'ov-pause', 'map-help', 'alive-l', 'kills-l', 'pill-a', 'pill-b', 'pill-c', 'pc-v', 'pc-l', 'trainbox', 'trainstat', 'compass', 'emotes']) this.el[id] = $(id);
+    for (const id of ['mini', 'zoneinfo', 'zonetxt', 'alive', 'kills', 'feed', 'banner', 'hpfill', 'arfill', 'arbar', 'hptxt', 'enfill', 'slot0', 'slot1', 'c-bandage', 'c-medkit', 'c-energy', 'c-grenade', 'btn-ice', 'ice-n', 'armor', 'prompt', 'cross', 'rld', 'dnum', 'hitm', 'dmg', 'zonev', 'scopev', 'dmgdir', 'kmh', 'alt', 'spd', 'mkd', 'fps', 'bigmap', 'bag-body', 'pl-sub', 'ov-map', 'ov-bag', 'ov-pause', 'map-help', 'alive-l', 'kills-l', 'pill-a', 'pill-b', 'pill-c', 'pc-v', 'pc-l', 'trainbox', 'trainstat', 'compass', 'emotes']) this.el[id] = $(id);
     this.cctx = this.el.compass.getContext('2d'); this.compT = 0; this._pl = {};
     this.mctx = this.el.mini.getContext('2d'); this.bctx = this.el.bigmap.getContext('2d');
     const bm = this.el.bigmap;
@@ -25,7 +26,7 @@ export class Hud {
     });
   }
 
-  attach(match) { this.match = match; applyXhair(this.el.cross, SAVE.settings); this.el.dnum.innerHTML = ''; this.el.feed.innerHTML = ''; this.closeOverlays(); this.setMode('plane'); this.dead = false; this.fillEmotes(); this.toggleEmotes(false); }
+  attach(match) { this.match = match; applyLayout(this.root, SAVE.settings.hud); applyXhair(this.el.cross, SAVE.settings); this.el.dnum.innerHTML = ''; this.el.feed.innerHTML = ''; this.closeOverlays(); this.setMode('plane'); this.dead = false; this.fillEmotes(); this.toggleEmotes(false); }
   // roda de emotes: os emotes equipados no Inventário (até 6), com atalhos 6 7 8 9 0 -
   fillEmotes() { const box = this.el.emotes && this.el.emotes.querySelector('div'); if (!box) return; const keys = ['6', '7', '8', '9', '0', '-']; box.innerHTML = SAVE.emoteSlots.slice(0, EMOTE_SLOTS).map((id, i) => { const e = EMOTES.find((x) => x.id === id); return e ? `<button class="btn small" data-act="emote${i}" data-k="${keys[i]}"><span>${e.name}</span></button>` : ''; }).join(''); }
   setMode(m) { this.mode = m; this.root.className = 'm-' + (m === 'chute' ? 'chute' : m) + (m === 'chute' ? '' : ''); if (m === 'dead') { this.el.scopev.classList.remove('on'); } }
@@ -140,7 +141,7 @@ export class Hud {
     }).join('');
     const arm = `<div class="bi">${p.vest ? icoHTML(iconKey({ kind: 'vest', lvl: p.vest }), '#7fb2e0') : '<i class="dot" style="background:#7fb2e0"></i>'}<div class="grow"><b>${p.vest ? ARMOR.vest[p.vest].name : 'Sem colete'}</b><small>${p.vest ? 'Durabilidade ' + Math.round(p.vestDur) : 'Absorve dano'}</small></div></div><div class="bi">${p.helmet ? icoHTML(iconKey({ kind: 'helmet', lvl: p.helmet }), '#8fa58a') : '<i class="dot" style="background:#8fa58a"></i>'}<div class="grow"><b>${p.helmet ? ARMOR.helmet[p.helmet].name : 'Sem capacete'}</b><small>${p.helmet ? '-' + Math.round(ARMOR.helmet[p.helmet].red * 100) + '% dano na cabeça' : 'Protege a cabeça'}</small></div></div>`;
     const ammo = Object.keys(AMMO).map((t) => `<div class="bi">${icoHTML(iconKey({ kind: 'ammo', type: t }), AMMO[t].color)}<div class="grow"><b>${AMMO[t].name}</b><small>${p.ammo[t]} / ${AMMO[t].max}</small></div></div>`).join('');
-    const cons = Object.keys(CONSUMABLES).map((t) => `<div class="bi">${iconKey({ kind: 'cons', id: t }) ? icoHTML(iconKey({ kind: 'cons', id: t }), CONSUMABLES[t].color) : `<i class="ico gren"></i>`}<div class="grow"><b>${CONSUMABLES[t].name} ×${p.items[t]}</b><small>${t === 'energy' ? 'Energia total + regeneração' : t === 'grenade' ? 'Explode em 2,5 s · dano em área' : '+' + CONSUMABLES[t].heal + ' vida (máx ' + CONSUMABLES[t].cap + ')'}</small></div><button class="btn primary" data-bag="use" data-i="${t}" ${p.items[t] ? '' : 'disabled'}>${t === 'grenade' ? 'JOGAR' : 'USAR'}</button></div>`).join('');
+    const cons = Object.keys(CONSUMABLES).map((t) => `<div class="bi">${iconKey({ kind: 'cons', id: t }) ? icoHTML(iconKey({ kind: 'cons', id: t }), CONSUMABLES[t].color) : `<i class="ico ${t === 'ice' ? 'icew' : 'gren'}"></i>`}<div class="grow"><b>${CONSUMABLES[t].name} ×${p.items[t]}</b><small>${t === 'energy' ? 'Energia total + regeneração' : t === 'grenade' ? 'Explode em 2,5 s · dano em área' : t === 'ice' ? 'Ergue uma parede à frente · bloqueia tiros' : '+' + CONSUMABLES[t].heal + ' vida (máx ' + CONSUMABLES[t].cap + ')'}</small></div><button class="btn primary" data-bag="use" data-i="${t}" ${p.items[t] ? '' : 'disabled'}>${t === 'grenade' ? 'JOGAR' : t === 'ice' ? 'ERGUER' : 'USAR'}</button></div>`).join('');
     body.innerHTML = `<div class="bag-grid"><div class="bag-col"><h4>ARMAS</h4>${wcol}<h4>EQUIPAMENTO</h4>${arm}</div><div class="bag-col"><h4>MUNIÇÃO</h4>${ammo}</div><div class="bag-col"><h4>CONSUMÍVEIS</h4>${cons}</div></div>`;
     body.querySelectorAll('[data-bag]').forEach((b) => b.addEventListener('click', () => this.bagAction(b.dataset.bag, b.dataset.i)));
   }
@@ -149,6 +150,7 @@ export class Hud {
     if (act === 'equip') p.switchTo(+i);
     else if (act === 'drop') { const w = p.weapons[+i]; if (w) { dropWeapon(m.loot, w, p.pos.x + Math.sin(p.yaw) * -1.2, p.pos.z + Math.cos(p.yaw) * -1.2, p.pos.y); p.weapons[+i] = null; if (p.cur === +i) p.cur = p.weapons[1 - +i] ? 1 - +i : 0; p.syncVisual(); } }
     else if (act === 'use' && i === 'grenade') { this.closeOverlays(); m.pc.throwGrenade(); return; }
+    else if (act === 'use' && i === 'ice') { this.closeOverlays(); m.pc.buildIce(); return; }
     else if (act === 'use') { if (p.startUse(i)) { this.closeOverlays(); return; } this.toast('Não é possível usar agora'); }
     this.renderBag();
   }
@@ -166,16 +168,21 @@ export class Hud {
     if (L.panel !== undefined) { if (pl.panel !== L.panel) { pl.panel = L.panel; E.trainstat.innerHTML = L.panel; } E.trainbox.style.display = 'flex'; } else if (pl.panel !== null) { pl.panel = null; E.trainbox.style.display = 'none'; }
     this.compT -= dt; if (this.compT <= 0) { this.compT = 0.05; this.drawCompass(); }
     const hp = Math.round(p.hp); E.hpfill.style.width = clamp(p.hp, 0, 100) + '%'; E.hpfill.parentElement.classList.toggle('low', p.hp < 30); E.hptxt.textContent = hp;
-    E.arfill.style.width = p.vest ? clamp((p.vestDur / ARMOR.vest[p.vest].dur) * 100, 0, 100) + '%' : '0';
+    E.arbar.classList.toggle('on', !!p.vest); E.arfill.style.width = p.vest ? clamp((p.vestDur / ARMOR.vest[p.vest].dur) * 100, 0, 100) + '%' : '0';
     E.enfill.style.width = clamp(p.energy, 0, 100) + '%';
     for (let i = 0; i < 2; i++) {
       const s = E['slot' + i], w = p.weapons[i], d = w && WEAPONS[w.id]; s.classList.toggle('sel', i === p.cur); s.classList.toggle('empty', !w);
       const ik = w ? iconKey({ kind: 'weapon', id: w.id }) : null; if (s._ik !== ik) { s._ik = ik; s.classList.toggle('hasico', !!ik); if (ik) setIconVars(s, ik); }
-      s.children[1].textContent = w ? d.name + (p.attachList(w).length ? ' +' + p.attachList(w).length : '') : 'Vazio'; s.children[2].textContent = w ? (i === p.cur && p.reloadT > 0 ? 'RECARGA' : m.mode.infAmmo ? `${w.mag} / ∞` : `${w.mag} / ${p.ammo[d.ammo]}`) : '—';
+      s.children[1].textContent = w ? d.name + (p.attachList(w).length ? ' +' + p.attachList(w).length : '') : 'Vazio';
+      const rl = w && i === p.cur && p.reloadT > 0, am = w ? (rl ? '<span class="rs">RECARGA</span>' : `<span class="mg">${w.mag}</span> <span class="rs">/ ${m.mode.infAmmo ? '∞' : p.ammo[d.ammo]}</span>`) : '—';
+      if (s._am !== am) { s._am = am; s.children[2].innerHTML = am; }
+      s.classList.toggle('low', !!w && !rl && w.mag <= Math.max(1, d.mag * 0.25)); s.style.setProperty('--rl', rl && p.reloadDur > 0 ? clamp(1 - p.reloadT / p.reloadDur, 0, 1) : 0);
     }
     for (const t of ['bandage', 'medkit', 'energy', 'grenade']) { const e = E['c-' + t]; e.children[1].textContent = p.items[t]; e.classList.toggle('off', !p.items[t]); }
+    { const bi = E['btn-ice']; if (bi) { E['ice-n'].textContent = p.items.ice; bi.classList.toggle('off', !p.items.ice); bi.style.setProperty('--cd', Math.max(0, p.iceCd) / 0.9); } }
     const vest = p.vest ? ARMOR.vest[p.vest].name : '', helm = p.helmet ? ARMOR.helmet[p.helmet].name : '';
-    E.armor.textContent = p.useT > 0 ? `Usando ${CONSUMABLES[p.useItem].name}… ${p.useT.toFixed(1)}s` : [vest, helm].filter(Boolean).join(' · ');
+    const arm = p.useT > 0 ? `<em>Usando ${CONSUMABLES[p.useItem].name}… ${p.useT.toFixed(1)}s</em>` : [vest, helm].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+    if (this._arm !== arm) { this._arm = arm; E.armor.innerHTML = arm; }
     // prompt
     const pr = m.pc.prompt, pe = E.prompt; if (pr && (p.state === 'ground' || p.state === 'vehicle')) { pe.classList.remove('none'); pe.querySelector('span').textContent = pr.text; const pi = pe.querySelector('i'); pi.classList.toggle('has', !!pr.ico); if (pr.ico) { pi.style.background = ''; setIconVars(pi, pr.ico); } else pi.style.background = pr.color || 'var(--acc)'; } else pe.classList.add('none');
     // zona

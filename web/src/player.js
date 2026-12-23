@@ -76,22 +76,27 @@ export class PlayerController {
     this.scoped = !!(I.held.scope && p.weapon && wd && p.zoom > 1.4);
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
     const mag = p.emote ? 0 : Math.min(1, Math.hypot(I.mx, I.my)), dx = fx * I.my + rx * I.mx, dz = fz * I.my + rz * I.mx, l = Math.hypot(dx, dz) || 1;
-    if (I.pressed('crouch')) p.crouch = !p.crouch;
+    // postura: agachar (alterna), deitar (alterna); pular ou correr levanta
+    if (I.pressed('crouch')) p.setStance(p.prone ? 'crouch' : p.crouch ? 'stand' : 'crouch');
+    if (I.pressed('prone') && p.onGround) { p.setStance(p.prone ? 'stand' : 'prone'); if (p.prone) this.scoped = false; }
     // emotes: roda (botão/B) e atalhos 6-9; qualquer movimento, tiro ou pulo interrompe
     if (I.pressed('emote')) m.hud.toggleEmotes();
     for (let i = 0; i < EMOTE_SLOTS; i++) if (I.pressed('emote' + i)) this.startEmote(i);
     if (I.pressed('trainReset') && m.logic.reset) m.logic.reset();
     if (p.emote) { p.emoteT += dt; if (Math.hypot(I.mx, I.my) > 0.25 || I.held.fire || I.pressed('jump') || p.emoteT > 4.2 || p.useT > 0) p.emote = null; }
-    const sprint = I.sprinting && I.my > 0.25 && p.energy > 5 && !p.crouch && !this.scoped && p.useT <= 0 && !I.held.fire;
-    let sp = p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.run; if (p.boost > 0) sp *= 1.08; if (p.ab.spd) sp *= p.ab.spd; if (p.useT > 0 || this.scoped) sp *= 0.55; if (p.reloadT > 0) sp *= 0.85; if (p.opening) sp *= 0.3;
-    if (p.crouch && sprint) p.crouch = false;
-    stepGround(m, p, (dx / l) * sp * mag, (dz / l) * sp * mag, dt, I.pressed('jump') && !p.crouch);
+    const sprint = I.sprinting && I.my > 0.25 && p.energy > 5 && !p.crouch && !p.prone && !this.scoped && p.useT <= 0 && !I.held.fire;
+    let sp = p.prone ? SPEED.prone : p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.run; if (p.boost > 0) sp *= 1.08; if (p.ab.spd) sp *= p.ab.spd; if (p.useT > 0 || this.scoped) sp *= 0.55; if (p.reloadT > 0) sp *= 0.85; if (p.opening) sp *= 0.3;
+    const jmp = I.pressed('jump'), wasLow = p.crouch || p.prone; if (jmp && wasLow) p.setStance('stand'); // pular de agachado/deitado só levanta
+    stepGround(m, p, (dx / l) * sp * mag, (dz / l) * sp * mag, dt, jmp && !wasLow);
     p.yaw = this.camYaw; p.pitch = clamp(this.camPitch, -1.1, 1.0);
     if (I.pressed('slot0')) p.switchTo(0); if (I.pressed('slot1')) p.switchTo(1);
     if (this.wheel) p.switchTo(1 - p.cur); // roda do mouse: alterna entre as duas armas
     if (I.pressed('reload') && p.startReload()) Audio.play('reload');
     if (I.pressed('heal')) { if (p.hp < 50 && p.items.medkit) p.startUse('medkit'); else if (p.items.bandage && p.startUse('bandage')) { /* ok */ } else if (p.items.medkit) p.startUse('medkit'); }
     if (I.pressed('throwNade')) this.throwGrenade();
+    if (I.pressed('ice')) this.buildIce();
+    if (I.pressed('shoulder')) { this.side = -(this.side || 1); }
+    if (p.throwPend && p.throwT <= p.throwDur * 0.3) this.releaseGrenade();
     for (const [act, id] of [['useBandage', 'bandage'], ['useMedkit', 'medkit'], ['useEnergy', 'energy']]) if (I.pressed(act) && !p.startUse(id)) m.hud.toast(p.items[id] ? 'Não é necessário agora' : 'Você não tem este item');
     // disparo
     const d = wd, fire = I.held.fire && p.weapon && p.useT <= 0;
@@ -116,12 +121,22 @@ export class PlayerController {
 
   throwGrenade() {
     const m = this.m, p = m.player;
-    if (p.state !== 'ground') return false;
+    if (p.state !== 'ground' || p.throwPend) return false;
     if (!p.items.grenade) { m.hud.toast('Você não tem granadas'); return false; }
     if (p.nadeCd > 0 || p.useT > 0) return false;
+    p.items.grenade--; p.nadeCd = 0.9 + p.throwDur; p.throwT = p.throwDur; p.throwPend = true; p.reloadT = 0; p.recoil = 0; return true;
+  }
+
+  buildIce() {
+    const m = this.m, p = m.player, err = m.ice.tryBuild(p, this.camYaw);
+    if (err) { m.hud.toast(err); return false; }
+    this.scoped = false; return true;
+  }
+
+  releaseGrenade() { // solta a granada no ponto do arremesso da animação
+    const m = this.m, p = m.player; p.throwPend = false; if (p.state !== 'ground' || !p.alive) { p.items.grenade++; return; }
     const yaw = this.camYaw, pt = this.camPitch + 0.3, cp = Math.cos(pt);
-    m.grenades.throwFrom(p, p.pos.x - Math.sin(yaw) * 0.5, p.pos.y + (p.crouch ? 1.2 : 1.65), p.pos.z - Math.cos(yaw) * 0.5, -Math.sin(yaw) * cp, Math.sin(pt), -Math.cos(yaw) * cp, 25);
-    p.items.grenade--; p.nadeCd = 0.9; p.recoil = 0.8; p.reloadT = 0; return true;
+    m.grenades.throwFrom(p, p.pos.x - Math.sin(yaw) * 0.5, p.pos.y + (p.prone ? 0.5 : p.crouch ? 1.2 : 1.65), p.pos.z - Math.cos(yaw) * 0.5, -Math.sin(yaw) * cp, Math.sin(pt), -Math.cos(yaw) * cp, 25);
   }
 
   fire() {
@@ -164,9 +179,15 @@ export class PlayerController {
       else if (p.state === 'vehicle') { pivot.set(p.pos.x, p.pos.y + 1.7, p.pos.z); dist = 8.5; fovT = 70 + clamp(Math.abs(p.vehicle.speed) / 30, 0, 1) * 8; }
       else if (!p.alive) { const sp = m.spectate && m.spectate.alive ? m.spectate : null; pivot.set((sp || p).pos.x, (sp || p).pos.y + (sp ? 1.7 : 1.0), (sp || p).pos.z); dist = sp ? 4.8 : 5.5; fovT = 62; }
       else {
-        const rx = Math.cos(yaw), rz = -Math.sin(yaw), sh = this.scoped ? 0.35 : 0.55;
-        pivot.set(p.pos.x + rx * sh, p.pos.y + (p.crouch ? 1.2 : 1.6), p.pos.z + rz * sh);
-        dist = this.scoped ? 1.4 : p.crouch ? 3.0 : 3.5; fovT = this.scoped ? 68 / p.zoom : 66 + (p.speed > 6.5 ? 4 : 0);
+        // câmera profissional: altura suave entre posturas, ombro trocável, amortecimento do chão (degraus/pouso) e FOV que abre ao correr
+        const rx = Math.cos(yaw), rz = -Math.sin(yaw), hT = p.prone ? 0.8 : p.crouch ? 1.2 : 1.6;
+        if (this.side == null) { this.side = 1; this.sideS = 1; this.camH = hT; this.sy = p.pos.y; }
+        this.camH += (hT - this.camH) * Math.min(1, dt * 9); this.sideS += (this.side - this.sideS) * Math.min(1, dt * 10);
+        const gy = p.pos.y; this.sy = Math.abs(this.sy - gy) > 4 ? gy : this.sy + (gy - this.sy) * Math.min(1, dt * (gy > this.sy ? 16 : 11));
+        const dip = p.landT > 0 ? p.landV * Math.sin(Math.PI * clamp(1 - p.landT / 0.32, 0, 1)) * 0.16 : 0, sh = (this.scoped ? 0.35 : 0.55) * this.sideS, cm = SAVE.settings.camDist || 1;
+        pivot.set(p.pos.x + rx * sh, this.sy + this.camH - dip, p.pos.z + rz * sh);
+        dist = this.scoped ? 1.4 : (p.prone ? 2.6 : p.crouch ? 3.0 : 3.5) * cm;
+        fovT = this.scoped ? 68 / p.zoom : 66 + clamp((p.speed - 4.6) / 3.6, 0, 1) * 6 - dip * 6;
         this.camDist = dist;
       }
       const t = W.col.raycast(pivot.x, pivot.y, pivot.z, -_a.x, -_a.y, -_a.z, dist); if (t < dist) dist = Math.max(0.45, t - 0.3);

@@ -5,6 +5,7 @@ import { Terrain, SETTLEMENTS, forestDensity } from './terrain.js';
 import { Colliders } from './colliders.js';
 import { buildSettlement } from './settlements.js';
 import { buildVegetation } from './vegetation.js';
+import { Grass, windTrees, waveWater, GU } from './gfx.js';
 import { buildProps } from './props.js';
 import { textures, labelTexture } from './textures.js';
 import { mulberry32, clamp, smoothstep } from './util.js';
@@ -47,6 +48,7 @@ export class World {
     this.buildRoadMeshes();
     progress(0.65, 'Plantando florestas'); await nextFrame();
     this.veg = buildVegetation(this.group, this.terrain, this.col, this.roadHash, 777);
+    windTrees(this.veg.meshes); waveWater(this.terrain.water); this.grass = new Grass(this.group, this);
     progress(0.82, 'Posicionando loot e veículos'); await nextFrame();
     this.group.add(buildProps(this, plMat));
     this.makeLootPoints(); this.makeVehicleSpots();
@@ -165,7 +167,7 @@ export class World {
   // altura do terreno e utilidades de movimento
   height(x, z) { return this.terrain.getHeight(x, z); }
   isWater(x, z) { return this.terrain.getHeight(x, z) < -0.4; }
-  setQuality(q) { this.veg.setDensity(q.trees, q.rocks); }
+  setQuality(q) { this.veg.setDensity(q.trees, q.rocks); this.grass.setLevel(q.detail || 0); GU.uWind.value = q.detail ? 1 : 0; GU.uWave.value = q.detail ? 1 : 0; }
 
   // posição de terra firme mais próxima na direção do centro da ilha
   nearestLand(x, z) {

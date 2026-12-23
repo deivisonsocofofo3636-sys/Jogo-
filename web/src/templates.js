@@ -7,6 +7,9 @@ export const ICON = {
   bag: '<svg viewBox="0 0 24 24"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
   jump: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
   crouch: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/><path d="M6 19h12"/></svg>',
+  ice: '<svg viewBox="0 0 24 24"><path d="M5 20V8l3-3 3 3v12M11 20V5l3-3 3 3v15M17 20v-9l2-2 2 2v9"/><path d="M3 20h19"/></svg>',
+  shoulder: '<svg viewBox="0 0 24 24"><path d="M7 8h11l-3-3M17 16H6l3 3"/></svg>',
+  prone: '<svg viewBox="0 0 24 24"><circle cx="5" cy="14" r="2"/><path d="M8 15h9l3 2M8 15l4-3h4"/><path d="M3 20h18"/></svg>',
   reload: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 4v7h-7"/></svg>',
   scope: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>',
   fire: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>',
@@ -88,7 +91,7 @@ export const TEMPLATE = `
   </div>
   <div class="rew-stack" id="rew-stack"></div>
   <button class="hero-plate" id="hero-plate" data-go="custom" aria-label="Trocar personagem"><span class="hp-l"><b id="hero-name">Rafa</b><small id="hero-role"></small></span><span class="hp-r">${ICON.shirt}<i>TROCAR</i></span></button>
-  <div class="menu-foot"><span>v0.7.0 · Loja e Economia</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.8.0 · Combate e Gráficos</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -183,17 +186,20 @@ export const TEMPLATE = `
     <div id="cross" class="xh g g-ground">${XH_HTML}<q id="rld"></q><u id="hitm"></u><div id="dnum"></div></div>
     <div id="dmg"></div><div id="zonev"></div><div id="scopev"></div><div id="dmgdir"></div>
     <div class="g g-ground g-vehicle botcenter">
-      <div id="vitals"><div class="bar hp"><i id="hpfill"></i><s id="arfill"></s><b id="hptxt">100</b></div><div class="bar en"><i id="enfill"></i></div></div>
+      <div id="vitals"><div class="bar ar" id="arbar"><s id="arfill"></s></div><div class="bar hp"><i id="hpfill"></i><b id="hptxt">100</b></div><div class="bar en"><i id="enfill"></i></div></div>
       <div id="slots"><div class="slot" data-act="slot0" id="slot0"><small>1</small><b></b><em></em></div><div class="slot" data-act="slot1" id="slot1"><small>2</small><b></b><em></em></div>
         <div class="cons" data-act="useBandage" data-k="3" id="c-bandage"><i>+</i><b>0</b></div><div class="cons" data-act="useMedkit" data-k="4" id="c-medkit"><i>✚</i><b>0</b></div><div class="cons" data-act="useEnergy" data-k="5" id="c-energy"><i>⚡</i><b>0</b></div><div class="cons" data-act="throwNade" data-k="G" id="c-grenade"><i>●</i><b>0</b></div></div>
-      <div id="armor"><span id="vest"></span><span id="helm"></span></div>
+      <div id="armor"></div>
     </div>
     <div class="g g-ground btns">
       <button class="tb fire" data-act="fire">${ICON.fire}</button>
       <button class="tb jump" data-act="jump">${ICON.jump}</button>
       <button class="tb crouch" data-act="crouch">${ICON.crouch}</button>
+      <button class="tb prone" data-act="prone">${ICON.prone}</button>
+      <button class="tb ice" id="btn-ice" data-act="ice">${ICON.ice}<b id="ice-n">0</b></button>
       <button class="tb reload" data-act="reload">${ICON.reload}</button>
       <button class="tb scope" data-act="scope">${ICON.scope}</button>
+      <button class="tb shoulder" data-act="shoulder">${ICON.shoulder}</button>
     </div>
     <button id="prompt" class="g g-ground g-vehicle" data-act="interact"><i></i><span></span></button>
     <div class="g g-vehicle vbtns"><button class="tb brake" data-act="handbrake"><span>FREIO</span></button><div id="speedo"><b id="kmh">0</b><small>km/h</small></div></div>
@@ -218,5 +224,17 @@ export const TEMPLATE = `
 
 <div id="confirm" class="overlay"><div class="ov-card pause-card"><h3 id="cf-t">Confirmar</h3><p id="cf-p"></p><div class="row"><button class="btn" id="cf-no">CANCELAR</button><button class="btn danger" id="cf-yes">CONFIRMAR</button></div></div></div>
 <div id="rewardpop" class="overlay"><div class="ov-card rp-card"><small id="rp-sub">RECOMPENSA</small><h3 id="rp-title">Parabéns!</h3><div class="rp-grid" id="rp-grid"></div><button class="btn primary" id="rp-ok"><span>OK</span></button></div></div>
+<div id="hudedit" class="he">
+  <div class="he-bg"><i class="he-joy"></i><i class="he-map"></i><span class="he-hint">Arraste os botões para onde quiser. Toque em um botão para ajustar tamanho e opacidade.</span></div>
+  <div class="he-stage btns">
+    <button class="tb fire">${ICON.fire}</button><button class="tb jump">${ICON.jump}</button><button class="tb crouch">${ICON.crouch}</button><button class="tb prone">${ICON.prone}</button>
+    <button class="tb ice">${ICON.ice}<b>3</b></button><button class="tb reload">${ICON.reload}</button><button class="tb scope">${ICON.scope}</button><button class="tb shoulder">${ICON.shoulder}</button>
+  </div>
+  <div class="he-panel"><b id="he-name">ATIRAR</b>
+    <label>Tamanho <input type="range" id="he-size" min="0.6" max="1.6" step="0.05" value="1"><span id="he-sv">100%</span></label>
+    <label>Opacidade <input type="range" id="he-op" min="0.3" max="1" step="0.05" value="1"><span id="he-ov">100%</span></label>
+    <div class="he-row"><button class="btn small" id="he-mirror">ESPELHAR</button><button class="btn small" id="he-reset">PADRÃO</button><button class="btn small" id="he-cancel">CANCELAR</button><button class="btn primary small" id="he-save"><span>SALVAR</span></button></div>
+  </div>
+</div>
 <div id="toast"></div>
 `;

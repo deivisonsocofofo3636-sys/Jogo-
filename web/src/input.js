@@ -3,7 +3,7 @@
 import { SAVE } from './storage.js';
 
 const KEYMAP = {
-  Space: 'jump', KeyC: 'crouch', ControlLeft: 'crouch', KeyR: 'reload', KeyE: 'interact', KeyF: 'interact', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause',
+  Space: 'jump', KeyC: 'crouch', KeyZ: 'prone', KeyH: 'ice', KeyY: 'shoulder', ControlLeft: 'crouch', KeyR: 'reload', KeyE: 'interact', KeyF: 'interact', Tab: 'bag', KeyI: 'bag', KeyM: 'map', Escape: 'pause',
   Digit1: 'slot0', Digit2: 'slot1', Digit3: 'useBandage', Digit4: 'useMedkit', Digit5: 'useEnergy', KeyQ: 'heal', KeyV: 'vehicle', KeyX: 'chute', KeyG: 'throwNade', KeyT: 'view', KeyB: 'emote', Digit6: 'emote0', Digit7: 'emote1', Digit8: 'emote2', Digit9: 'emote3', Digit0: 'emote4', Minus: 'emote5',
 };
 // teclas que indicam que há um teclado físico em uso
@@ -149,7 +149,8 @@ export const Input = {
     if (e.pointerId === this.joyId) {
       let dx = e.clientX - this.joyOrigin.x, dy = e.clientY - this.joyOrigin.y; const R = 56, l = Math.hypot(dx, dy);
       if (l > R) { dx = (dx / l) * R; dy = (dy / l) * R; }
-      this.mx = dx / R; this.my = -dy / R; this.joyUI(true, this.joyOrigin.x, this.joyOrigin.y, dx, dy); e.preventDefault(); return;
+      const l2 = Math.hypot(dx, dy) || 1, mm = Math.min(1, l2 / R), DZ = 0.1, k = mm < DZ ? 0 : (mm - DZ) / (1 - DZ); // zona morta de 10 %
+      this.mx = (dx / l2) * k; this.my = (-dy / l2) * k; this.joyUI(true, this.joyOrigin.x, this.joyOrigin.y, dx, dy); e.preventDefault(); return;
     }
     if (e.pointerId === this.lookId) { this.lookDX += e.clientX - this.lx; this.lookDY += e.clientY - this.ly; this.lx = e.clientX; this.ly = e.clientY; e.preventDefault(); return; }
     const b = this.btnIds.get(e.pointerId);

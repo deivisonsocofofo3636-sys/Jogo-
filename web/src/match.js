@@ -4,6 +4,8 @@ import { Actor } from './actor.js';
 import { BotAI } from './bots.js';
 import { Vehicle } from './vehicle.js';
 import { Grenades } from './grenade.js';
+import { IceWalls } from './icewall.js';
+import { Blobs, tickGfx } from './gfx.js';
 import { Weather, WEATHERS, rollWeather } from './weather.js';
 import { buildPlane, PLANE_SEATS } from './vehicles3d.js';
 import { CHARACTERS, OUTFITS, CHUTES, BOT_NAMES, WEAPONS, AMMO, MAP, MODES, AIRDROP } from './config.js';
@@ -68,7 +70,8 @@ export class Match {
     this.zone.onPhase = (ph, st) => { if (st === 'wait' && ph > 0) this.hud.banner('A ZONA SEGURA MUDOU', 'Corra para o novo círculo', 3200); if (st === 'shrink') this.hud.banner('ZONA FECHANDO', 'Fique dentro do círculo azul', 2600); };
     if (M.id !== 'train') for (const sp of W.vehicleSpots) this.vehicles.push(new Vehicle(this.scene, sp.kind, sp.x, sp.z, sp.yaw, W));
     this.crates = new Crates(this); this.crates.populate(rnd, this.logic.crates(total));
-    this.grenades = new Grenades(this); this.pc = new PlayerController(this);
+    this.grenades = new Grenades(this); this.pc = new PlayerController(this); this.ice = new IceWalls(this); this.blobs = new Blobs(this.scene);
+    for (const a of this.actors) if (!a.isDummy && !a.isZombie) a.addItem('ice', a.isPlayer ? 2 : Math.random() < 0.45 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0);
     this.world.labels.visible = !!drop;
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
     this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(this.logic.weather() || rollWeather(), this.sky); this.wx = this.weather.kind;
@@ -136,6 +139,7 @@ export class Match {
     if (victim.vest) drop({ kind: 'vest', lvl: victim.vest }, n++); if (victim.helmet) drop({ kind: 'helmet', lvl: victim.helmet }, n++);
     for (const k of Object.keys(victim.items)) if (victim.items[k] > 0) drop({ kind: 'cons', id: k, n: Math.min(2, victim.items[k]) }, n++);
     victim.chute.visible = false; victim.char.setWeapon(null);
+    if (victim.pos.distanceToSquared(this.player.pos) < 14400) this.fx.death(victim.pos.x, victim.pos.y, victim.pos.z);
     if (!victim.isZombie) {
       this.hud.feed(killer && killer !== victim ? killer.name : null, victim.name, wname, victim.isPlayer || (killer && killer.isPlayer));
       if (killer && killer.isPlayer && victim !== killer) this.hud.banner('ELIMINOU ' + victim.name.toUpperCase(), this.mode.teams ? `${this.logic.teamAlive(1)} inimigos restantes` : `${this.aliveCount()} restantes`, 2200);
@@ -143,7 +147,7 @@ export class Match {
     if (victim.isPlayer) this.logic.onPlayerDeath(killer); else this.logic.onKill(victim, killer);
   }
 
-  enterVehicle(a, v) { if (v.driver || a.state !== 'ground') return false; v.driver = a; a.vehicle = v; a.state = 'vehicle'; a.crouch = false; a.cancelUse(); a.vel.set(0, 0, 0); if (a.isPlayer) this.hud.setMode('vehicle'); return true; }
+  enterVehicle(a, v) { if (v.driver || a.state !== 'ground') return false; v.driver = a; a.vehicle = v; a.state = 'vehicle'; a.crouch = false; a.prone = false; a.cancelUse(); a.vel.set(0, 0, 0); if (a.isPlayer) this.hud.setMode('vehicle'); return true; }
   leaveVehicle(a, dead = false) {
     const v = a.vehicle; if (!v) return; v.driver = null; a.vehicle = null; if (dead) return;
     v.exitPos(a.pos); a.pos.y = this.world.height(a.pos.x, a.pos.z); const p = { x: a.pos.x, z: a.pos.z }; this.world.col.resolve(p, 0.4, a.pos.y, 1.8); a.pos.x = p.x; a.pos.z = p.z; a.pos.y = this.world.height(p.x, p.z);
@@ -191,10 +195,40 @@ export class Match {
     else if (a.state === 'vehicle') { mode = 'drive'; const v = a.vehicle; v.seatWorld(a.root.position); a.root.position.y -= 0.5; ch.root.rotation.y = v.yaw; extra.steer = v.steer; a.pos.copy(v.pos); }
     else if (a.state === 'dead') mode = 'dead';
     else { a.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; if (a.weapon === null && a.speed < 0.3) mode = 'idle'; }
+    if (mode === 'ground' || mode === 'idle') { // animação do corpo: direção do movimento, pulo/pouso, recarga, troca, ciclo de ferrolho/pump, arremesso e construção
+      const spd = a.speed; let ma = 0; if (spd > 0.35) { const yy = a.yaw, vx = a.vel.x, vz = a.vel.z; ma = Math.atan2((vx * Math.cos(yy) - vz * Math.sin(yy)), (-vx * Math.sin(yy) - vz * Math.cos(yy))); }
+      const wd = a.wdef, rl = a.reloadT > 0 && a.reloadDur > 0 ? 1 - a.reloadT / a.reloadDur : -1;
+      extra.moveAng = ma; extra.prone = a.prone; extra.air = !a.onGround; extra.vy = a.vy; extra.jumpT = a.jumpT; extra.landK = a.landT > 0 ? a.landV * Math.sin(Math.PI * clamp(1 - a.landT / 0.32, 0, 1)) : 0;
+      extra.reload = rl; extra.cyc = wd && a.fireCd > 0 && wd.rof > 0.32 ? 1 - a.fireCd / wd.rof : -1;
+      extra.swap = a.swapT > 0 ? 1 - a.swapT / a.swapDur : -1; extra.swapFrom = a.swapFrom; extra.swapTo = a.weapon ? a.weapon.id : null;
+      extra.throwP = a.throwT > 0 ? 1 - a.throwT / (a.throwDur || 0.55) : -1; extra.buildP = a.buildT > 0 ? 1 - a.buildT / (a.buildDur || 0.5) : -1;
+    }
     ch.update(dt, { mode, speed: a.state === 'ground' ? a.speed : 0, crouch: a.crouch, pitch: a.pitch, recoil: a.recoil, healing: a.useT > 0 && a.useItem !== 'energy', zombie: a.isZombie, emote: a.emote, emoteT: a.emoteT, ...extra });
     if (a.isPlayer || a.state === 'ground') a.root.visible = true;
     // passos
-    if (a.state === 'ground' && a.onGround && a.speed > 1.5) { a.stepT -= dt * a.speed * 0.22; if (a.stepT <= 0) { a.stepT = 1; const d = Math.hypot(a.pos.x - this.player.pos.x, a.pos.z - this.player.pos.z); if (a.isPlayer) Audio.play('step'); else if (d < 25) Audio.playAt('step', d * 1.5); } }
+    if (a.state === 'ground' && a.onGround && a.speed > 1.5) { a.stepT -= dt * a.speed * 0.22; if (a.stepT <= 0) { a.stepT = 1; const d = Math.hypot(a.pos.x - this.player.pos.x, a.pos.z - this.player.pos.z); if (a.isPlayer) Audio.play('step'); else if (d < 25) Audio.playAt('step', d * 1.5); this.stepFx(a, d); } }
+    // poeira do pouso (uma vez por aterrissagem)
+    if (a.state === 'ground' && a.landT > 0.25) { if (!a.landFx) { a.landFx = true; if (a.landV > 0.28 && a.pos.distanceToSquared(this.player.pos) < 1600) this.stepFx(a, 0, 2.2); } } else if (a.landT <= 0) a.landFx = false;
+  }
+
+  // poeira (terra/areia) ou respingo (água) nos pés; só perto do jogador
+  stepFx(a, d, big = 1) {
+    if (d > 28 || (big === 1 && (a.speed < 4.6 || a.crouch || a.prone))) return;
+    const W = this.world, th = W.height(a.pos.x, a.pos.z);
+    if (th < -0.08 && a.pos.y < 0.2) { this.fx.splash(a.pos.x, -0.05, a.pos.z, 0.8 * big); return; }
+    if (a.pos.y - th > 0.3) return; // dentro de construção/sobre piso
+    this.fx.dust(a.pos.x, a.pos.y, a.pos.z, th < 4 ? 0xe9d293 : 0xab9a72, big > 1 ? 9 : 2, big > 1 ? 1.5 : 0.85);
+  }
+
+  contactShadows() {
+    const B = this.blobs, W = this.world, T = W.terrain, cam = this.camera.position;
+    B.mat.opacity = this.app.Q.shadows ? 0.26 : 0.48; B.begin();
+    for (const a of this.actors) {
+      if (!a.alive || !a.root.visible || !(a.state === 'ground' || a.state === 'chute' || a.state === 'fall') || a.pos.distanceToSquared(cam) > 4900) continue;
+      if (a.prone) B.add(T, a.pos.x, a.pos.y, a.pos.z, a.onGround, 0.85, 1.9, a.yaw); else B.add(T, a.pos.x, a.pos.y, a.pos.z, a.state === 'ground' && a.onGround, 0.95, 0.95);
+    }
+    for (const v of this.vehicles) if (v.pos.distanceToSquared(cam) < 14400) { const moto = v.kind === 'moto'; B.add(T, v.pos.x, v.pos.y, v.pos.z, true, moto ? 1.1 : 2.7, moto ? 2.5 : 4.4, v.yaw); }
+    B.end();
   }
 
   survival(a, dt) {
@@ -223,7 +257,7 @@ export class Match {
       }
     }
     for (const a of this.actors) { if (!a.alive) continue; updateWeaponTimers(a, dt); this.survival(a, dt); }
-    this.zone.update(dt); this.grenades.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt);
+    this.zone.update(dt); this.grenades.update(dt); this.ice.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt);
     for (const v of this.vehicles) if (!v.driver) { if (Math.abs(v.speed) > 0.05) v.update(dt, 0, 0, false, this); }
     this.postUpdate(dt);
     if (this.pendingEnd) { this.pendingEnd.t -= dt; if (this.pendingEnd.t <= 0) this.finish(this.pendingEnd.win); }
@@ -236,13 +270,15 @@ export class Match {
     this.pc.updateCamera(dt);
     this.sky.follow(this.camera.position, this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos, dt);
     this.fx.update(dt); this.weather.update(dt, this.camera.position);
+    tickGfx(dt); { const f = this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos; this.world.grass.update(f.x, f.z, f.y); }
+    this.contactShadows();
     this.hud.update(this, dt);
   }
 
   dispose() {
     for (const a of this.actors) { if (a.root.parent) a.root.parent.remove(a.root); }
     for (const v of this.vehicles) this.scene.remove(v.mesh);
-    this.grenades && this.grenades.clear(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
+    this.grenades && this.grenades.clear(); this.ice && this.ice.dispose(); this.blobs && this.blobs.dispose(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
     this.crates && this.crates.dispose(); this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
   }
 }

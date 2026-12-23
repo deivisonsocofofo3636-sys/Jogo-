@@ -14,9 +14,9 @@ export class Actor {
     this.hp = 100; this.energy = 100; this.vest = 0; this.vestDur = 0; this.helmet = 0;
     this.weapons = [null, null]; this.cur = 0;
     this.ammo = { light: 0, medium: 0, shell: 0, heavy: 0 };
-    this.items = { bandage: 0, medkit: 0, energy: 0, grenade: 0 }; this.nadeCd = 0; this.nadeKills = 0;
+    this.items = { bandage: 0, medkit: 0, energy: 0, grenade: 0, ice: 0 }; this.iceCd = 0; this.icesBuilt = 0; this.nadeCd = 0; this.nadeKills = 0;
     this.kills = 0; this.shots = 0; this.hits = 0; this.heads = 0; this.dmgDealt = 0; this.placement = 0; this.deathT = 0;
-    this.crouch = false; this.sprint = false; this.reloadT = 0; this.fireCd = 0; this.useT = 0; this.useItem = null; this.recoil = 0;
+    this.crouch = false; this.prone = false; this.sprint = false; this.swapT = 0; this.swapDur = 0.42; this.swapFrom = null; this.jumpT = 9; this.landT = 0; this.landV = 0; this.throwT = 0; this.throwDur = 0.55; this.throwPend = null; this.buildDur = 0.5; this.reloadDur = 1; this.buildT = 0; this.moveAng = 0; this.reloadT = 0; this.fireCd = 0; this.useT = 0; this.useItem = null; this.recoil = 0;
     this.speed = 0; this.boost = 0; this.vehicle = null; this.lastHit = null; this.lastHitT = -99; this.flash = 0;
     this.char = new Character(ci, oi, opts); this.char.root.userData.actor = this;
     this.chute = buildChute(chute); this.chute.visible = false; this.chuteK = 0;
@@ -26,8 +26,10 @@ export class Actor {
 
   get weapon() { return this.weapons[this.cur]; }
   get wdef() { const w = this.weapons[this.cur]; return w ? WEAPONS[w.id] : null; }
-  get eyeY() { return this.pos.y + (this.crouch ? 1.15 : 1.58); }
-  get height() { return this.crouch ? 1.3 : 1.8; }
+  get eyeY() { return this.pos.y + (this.prone ? 0.5 : this.crouch ? 1.15 : 1.58); }
+  get height() { return this.prone ? 0.62 : this.crouch ? 1.3 : 1.8; }
+  get headY() { return this.prone ? 0.46 : this.crouch ? 1.28 : 1.6; }
+  setStance(st) { this.crouch = st === 'crouch'; this.prone = st === 'prone'; } // 'stand' | 'crouch' | 'prone'
 
   syncVisual() { this.char.setWeapon(this.weapon ? this.weapon.id : null); this.char.setArmor(this.vest, this.helmet); }
 
@@ -52,7 +54,7 @@ export class Actor {
   swapWeapon(slot, id) { // troca a arma do slot por outra; devolve a antiga
     const old = this.weapons[slot]; this.weapons[slot] = { id, mag: WEAPONS[id].mag, att: {} }; this.cur = slot; this.reloadT = 0; this.syncVisual(); return old;
   }
-  switchTo(i) { if (i !== this.cur && this.weapons[i]) { this.cur = i; this.reloadT = 0; this.fireCd = 0.25; this.syncVisual(); return true; } return false; }
+  switchTo(i) { if (i !== this.cur && this.weapons[i]) { this.swapFrom = this.weapon ? this.weapon.id : null; this.cur = i; this.reloadT = 0; this.fireCd = Math.max(this.fireCd, 0.4); this.swapT = this.swapDur; this.syncVisual(); return true; } return false; }
 
   addAmmo(type, n) { const a = AMMO[type], room = a.max - this.ammo[type]; const t = Math.min(room, n); this.ammo[type] += t; return t; }
   addItem(id, n) { const c = CONSUMABLES[id], t = Math.min(c.max - this.items[id], n); this.items[id] += t; return t; }

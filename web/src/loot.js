@@ -36,7 +36,8 @@ export function rollItem(r, tier) {
   const t = r();
   if (t < 0.4) return { kind: 'cons', id: 'bandage', n: 3 };
   if (t < 0.54) return { kind: 'cons', id: 'medkit', n: 1 };
-  if (t < 0.76) return { kind: 'cons', id: 'grenade', n: 2 };
+  if (t < 0.70) return { kind: 'cons', id: 'grenade', n: 2 };
+  if (t < 0.84) return { kind: 'cons', id: 'ice', n: 1 + (r() < 0.35 ? 1 : 0) };
   return { kind: 'cons', id: 'energy', n: 1 };
 }
 
