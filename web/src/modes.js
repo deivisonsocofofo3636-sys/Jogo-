@@ -44,6 +44,7 @@ class Logic {
   }
   startSpot() { // área aberta no centro da maior cidade
     const m = this.m, cities = m.world.settlements.filter((s) => s.def.type === 'city').sort((a, b) => b.def.r - a.def.r), s = (cities[0] || m.world.settlements[0]).def;
+    const t = m.world.trainSpot; if (t) return [t.x, t.z];
     return m.crates.freeSpot(s.x, s.z, 8, s.r) || [s.x, s.z];
   }
 }
@@ -175,6 +176,7 @@ class TrainLogic extends Logic {
   }
   openArea() { // ponto da cidade com espaço livre em volta (alvos e arsenal)
     const m = this.m, W = m.world, cities = W.settlements.slice().sort((a, b) => (a.def.type === 'city' ? -1 : 0) - (b.def.type === 'city' ? -1 : 0));
+    if (W.trainSpot) return [W.trainSpot.x, W.trainSpot.z]; // o eixo da praça central é mantido livre pelo mapa
     for (const st of cities) for (let r = 0; r < st.def.r; r += 10) for (let i = 0; i < 10; i++) {
       const a = (i / 10) * TAU, x = st.def.x + Math.cos(a) * r, z = st.def.z + Math.sin(a) * r;
       let ok = W.height(x, z) > 1.5; for (let k = 0; ok && k < 12; k++) { const aa = (k / 12) * TAU, d = k % 2 ? 9 : 16, px = x + Math.cos(aa) * d, pz = z + Math.sin(aa) * d; if (W.col.blocked(px, pz, 1.2, W.height(px, pz), 2)) ok = false; }

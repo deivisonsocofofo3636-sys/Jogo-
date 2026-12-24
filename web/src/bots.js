@@ -5,6 +5,8 @@ import { shoot } from './combat.js';
 import { tryPickup, useful, dropWeapon } from './loot.js';
 import { angleDiff, clamp, TAU } from './util.js';
 
+// o bot está na mesma construção do baú (não abre através da parede)
+const sameHouse = (m, b, c) => { const h = m.world.indoor(b.pos.x, b.pos.z); return h && h.b === c.bld; };
 const IDEAL = { pistol: 18, smg: 16, rifle: 30, shotgun: 7, sniper: 65, revolver: 22, dmr: 52, lmg: 30 };
 const R = Math.random;
 
@@ -58,18 +60,23 @@ export class BotAI {
   // ---- navegação ----
   walk(dest, speed, dt) {
     const b = this.b, m = this.m, W = m.world;
-    const dx = dest.x - b.pos.x, dz = dest.z - b.pos.z, d = Math.hypot(dx, dz);
-    if (d < 0.4) { stepGround(m, b, 0, 0, dt, false); return true; }
+    const dd = Math.hypot(dest.x - b.pos.x, dest.z - b.pos.z);
+    if (dd < 0.4) { stepGround(m, b, 0, 0, dt, false); return true; }
+    const to = W.nav(b.pos, dest), dx = to.x - b.pos.x, dz = to.z - b.pos.z, d = Math.hypot(dx, dz) || 0.01; // próximo passo: porta, quina ou o destino
     let h = Math.atan2(-dx, -dz);
-    const free = (ang, dist) => { const x = b.pos.x - Math.sin(ang) * dist, z = b.pos.z - Math.cos(ang) * dist; return !W.col.blocked(x, z, 0.5, b.pos.y, 1.6) && W.height(x, z) > -0.4; };
+    const rad = W.indoor(b.pos.x, b.pos.z) ? 0.3 : 0.45;
+    const free = (ang, dist, y = b.pos.y, hg = 1.6) => { const x = b.pos.x - Math.sin(ang) * dist, z = b.pos.z - Math.cos(ang) * dist; return !W.col.blocked(x, z, rad, y, hg) && W.height(x, z) > -0.4; };
+    const n1 = Math.min(1.7, d), n2 = Math.min(3.2, d);
+    // muro ou cerca baixa na frente: pula em vez de desviar
+    const jump = b.onGround && !free(h, Math.min(1, d)) && free(h, Math.min(1, d), b.pos.y + 0.95, 0.8);
     this.avoidT -= dt;
     if (this.avoidT > 0 && this.avoid !== null) h = this.avoid;
-    else if (!free(h, 1.7) || !free(h, 3.2)) {
-      for (const o of [0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) { if (free(h + o, 1.7)) { this.avoid = h + o; this.avoidT = 0.5; h += o; break; } }
+    else if (!jump && b.onGround && (!free(h, n1) || !free(h, n2))) {
+      for (const o of [0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) { if (free(h + o, n1)) { this.avoid = h + o; this.avoidT = 0.5; h += o; break; } }
     } else this.avoid = null;
-    const sp = Math.min(speed, d * 3 + 1.5);
+    const sp = Math.min(speed, dd * 3 + 1.5);
     b.yaw += angleDiff(b.yaw, h) * Math.min(1, dt * 8);
-    stepGround(m, b, -Math.sin(h) * sp, -Math.cos(h) * sp, dt, false);
+    stepGround(m, b, -Math.sin(h) * sp, -Math.cos(h) * sp, dt, jump);
     // detecção de travamento
     if (m.time - this.lastP.t > 1) {
       if (Math.hypot(b.pos.x - this.lastP.x, b.pos.z - this.lastP.z) < 0.5 && speed > 1) { this.stuckT++; this.avoid = h + (R() < 0.5 ? 1.57 : -1.57); this.avoidT = 1.2; if (this.stuckT > 2) { this.dest = null; this.wp.length = 0; if (this.lootItem) this.blacklist.add(this.lootItem); this.lootItem = null; this.stuckT = 0; } } else this.stuckT = 0;
@@ -107,8 +114,7 @@ export class BotAI {
   }
 
   setLootPath(it) {
-    this.lootItem = it; this.wp = []; const bl = it.bld, b = this.b;
-    if (bl) { const inside = b.pos.x > bl.x0 && b.pos.x < bl.x1 && b.pos.z > bl.z0 && b.pos.z < bl.z1; if (!inside) this.wp.push({ ...bl.door.out }, { ...bl.door.in }); }
+    this.lootItem = it; this.wp = [];
     this.wp.push({ x: it.x, z: it.z });
   }
 
@@ -172,13 +178,12 @@ export class BotAI {
         if (d < bd) { bd = d; best = k; }
       }
       if (!best) return false;
-      c = this.crate = best; this.crateTO = 50; this.wp = []; this.lootItem = null; const bl = c.bld;
-      if (bl) { const inside = b.pos.x > bl.x0 && b.pos.x < bl.x1 && b.pos.z > bl.z0 && b.pos.z < bl.z1; if (!inside) this.wp.push({ ...bl.door.out }, { ...bl.door.in }); }
-      this.wp.push({ x: c.x, z: c.z + 1.2 });
+      c = this.crate = best; this.crateTO = 50; this.wp = []; this.lootItem = null;
+      this.wp.push({ x: c.x, z: c.z });
     }
     this.crateTO -= dt; if (this.crateTO <= 0) { this.blacklist.add(c); this.crate = null; return false; }
     const d = Math.hypot(c.x - b.pos.x, c.z - b.pos.z); this.mode = 'loot';
-    if (d < 2.3) { stepGround(m, b, 0, 0, dt, false); b.yaw += angleDiff(b.yaw, Math.atan2(-(c.x - b.pos.x), -(c.z - b.pos.z))) * Math.min(1, dt * 8); if (c.state === 'closed') C.startOpen(c, b); return true; }
+    if (d < 2.3 && (!c.bld || sameHouse(m, b, c))) { stepGround(m, b, 0, 0, dt, false); b.yaw += angleDiff(b.yaw, Math.atan2(-(c.x - b.pos.x), -(c.z - b.pos.z))) * Math.min(1, dt * 8); if (c.state === 'closed') C.startOpen(c, b); return true; }
     if (this.followWp(SPEED.run, dt)) this.walk({ x: c.x, z: c.z }, SPEED.run, dt);
     return true;
   }

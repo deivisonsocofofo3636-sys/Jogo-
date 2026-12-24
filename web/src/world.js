@@ -7,6 +7,8 @@ import { buildSettlement } from './settlements.js';
 import { buildVegetation } from './vegetation.js';
 import { Grass, windTrees, waveWater, GU } from './gfx.js';
 import { buildProps } from './props.js';
+import { Chunks, cull } from './chunks.js';
+import { gateLink, navStep, indexBuildings, locate } from './nav.js';
 import { textures, labelTexture } from './textures.js';
 import { mulberry32, clamp, smoothstep } from './util.js';
 
@@ -14,7 +16,13 @@ const LINKS = [['centro', 'alvorada'], ['centro', 'porto'], ['centro', 'monte'],
 const nextFrame = () => new Promise((res) => requestAnimationFrame(() => res()));
 
 class RoadHash { // pontos de estrada para teste de proximidade
-  constructor() { this.m = new Map(); }
+  constructor() { this.m = new Map(); this.e = new Map(); }
+  addEdge(x, z, half) { const k = Math.floor(x / 12) + ',' + Math.floor(z / 12); (this.e.get(k) || this.e.set(k, []).get(k)).push(x, z, half); }
+  on(x, z, pad) { // está em cima de alguma estrada?
+    const cx = Math.floor(x / 12), cz = Math.floor(z / 12);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = this.e.get(cx + i + ',' + (cz + j)); if (!a) continue; for (let k = 0; k < a.length; k += 3) if ((a[k] - x) ** 2 + (a[k + 1] - z) ** 2 < (a[k + 2] + pad) ** 2 + 1) return true; }
+    return false;
+  }
   add(x, z) { const k = Math.floor(x / 24) + ',' + Math.floor(z / 24); (this.m.get(k) || this.m.set(k, []).get(k)).push(x, z); }
   near(x, z, d) {
     const cx = Math.floor(x / 24), cz = Math.floor(z / 24);
@@ -32,22 +40,34 @@ export class World {
     this.terrain = new Terrain(); this.col = new Colliders(this.terrain);
     this.terrain.buildMeshes(this.group);
     progress(0.25, 'Construindo cidades'); await nextFrame();
-    this.settlements = SETTLEMENTS.map((s, i) => buildSettlement(s, this.col, 900 + i * 17));
+    const G = { inner: new Chunks(32, true), detail: new Chunks(64), trees: [] };
+    this.settlements = SETTLEMENTS.map((s, i) => buildSettlement(s, this.col, 900 + i * 17, G));
     const lm = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map }), facMats = T.facades.map(lm), plMat = lm(T.plain), tileMat = lm(T.roofTile), metalMat = lm(T.roofMetal);
-    this.buildings = [];
+    // interiores sem cálculo de luz (cor já sombreada na geometria): muito mais leve em celular simples
+    this.intMat = new THREE.MeshBasicMaterial({ vertexColors: true }); this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.buildings = []; this.shells = []; this.lots = []; this.noGrass = []; this.streets = [];
     for (const st of this.settlements) {
       st.Fs.forEach((L, i) => { if (L.n) this.group.add(L.mesh(facMats[i])); });
       if (st.R.n) this.group.add(st.R.mesh(tileMat)); if (st.M.n) this.group.add(st.M.mesh(metalMat)); this.group.add(st.P.mesh(plMat));
+      if (st.shell.n) { const mesh = st.shell.mesh(this.intMat, false, true); this.group.add(mesh); this.shells.push({ mesh, x: st.def.x, z: st.def.z, r: st.def.r }); }
+      if (st.glow.n) this.group.add(st.glow.mesh(this.glowMat, false, true));
       for (const b of st.buildings) { b.settle = st.def; this.buildings.push(b); }
-      st.Fs = st.P = st.R = st.M = null;
+      this.lots.push(...st.lots); this.noGrass.push(...st.noGrass); this.streets.push(...st.streets);
+      st.Fs = st.P = st.R = st.M = st.shell = st.glow = null;
     }
+    this.innerCells = G.inner.build(this.intMat, this.group, false, true);
+    this.detailCells = G.detail.build(plMat, this.group, true, false);
+    this.bIndex = indexBuildings(this.buildings);
+    this.lowDetail = false;
+    const main = SETTLEMENTS.find((q) => q.id === 'centro') || SETTLEMENTS[0];
+    this.trainSpot = { x: main.x, z: main.z + 22 }; // eixo livre da praça central
     progress(0.5, 'Traçando estradas'); await nextFrame();
     this.roadHash = new RoadHash(); this.roads = [];
     for (const st of this.settlements) for (const rd of st.roads) this.roads.push({ ...rd });
     this.linkRoads();
     this.buildRoadMeshes();
     progress(0.65, 'Plantando florestas'); await nextFrame();
-    this.veg = buildVegetation(this.group, this.terrain, this.col, this.roadHash, 777);
+    this.veg = buildVegetation(this.group, this.terrain, this.col, this.roadHash, 777, G.trees);
     windTrees(this.veg.meshes); waveWater(this.terrain.water); this.grass = new Grass(this.group, this);
     progress(0.82, 'Posicionando loot e veículos'); await nextFrame();
     this.group.add(buildProps(this, plMat));
@@ -64,32 +84,26 @@ export class World {
   }
 
   linkRoads() {
-    const byId = Object.fromEntries(SETTLEMENTS.map((s) => [s.id, s]));
-    for (const [a, b] of LINKS) {
-      const A = byId[a], B = byId[b], dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, pts = [];
-      const amp = 20 + (L % 31), ph = L * 0.01;
-      for (let t = A.r * 0.75; t < L - B.r * 0.75; t += 14) {
-        const f = t / L, off = Math.sin(f * Math.PI * 3 + ph) * amp * Math.sin(f * Math.PI);
-        pts.push([A.x + (dx / L) * t + nx * off, A.z + (dz / L) * t + nz * off]);
-      }
-      this.roads.push({ pts, w: 7, group: 'c', link: [a, b] });
-    }
+    const byId = Object.fromEntries(this.settlements.map((s) => [s.def.id, s]));
+    // as estradas entre localidades saem do fim de uma rua (portal) e chegam no fim de outra, sem cortar quadras
+    for (const [a, b] of LINKS) this.roads.push({ pts: gateLink(byId[a], byId[b]), w: 7, group: 'c', link: [a, b] });
     for (const rd of this.roads) {
       for (let i = 0; i < rd.pts.length - 1; i++) {
-        const [x0, z0] = rd.pts[i], [x1, z1] = rd.pts[i + 1], n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8);
+        const [x0, z0] = rd.pts[i], [x1, z1] = rd.pts[i + 1], len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / 8)), m = Math.max(1, Math.ceil(len / 2.5));
         for (let k = 0; k <= n; k++) this.roadHash.add(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n);
+        for (let k = 0; k <= m; k++) this.roadHash.addEdge(x0 + ((x1 - x0) * k) / m, z0 + ((z1 - z0) * k) / m, rd.w / 2);
       }
     }
   }
 
   buildRoadMeshes() {
-    const T = textures(), groups = { h: -1, v: -2, c: -3 }, T0 = this.terrain;
+    const T = textures(), groups = { c: -1, h: -2, v: -3, d: -2 }, T0 = this.terrain;
     for (const g of Object.keys(groups)) {
       const pos = [], uv = [], idx = [], nor = []; let n = 0;
       for (const rd of this.roads) {
-        if (rd.group !== g) continue;
+        if ((rd.dirt ? 'd' : rd.group) !== g) continue;
         // reamostra a polilinha a cada ~6 m
-        const pts = [];
+        const pts = [], lift = rd.lift != null ? rd.lift + (rd.dirt && rd.group === 'v' ? 0.004 : 0) : 0.12;
         for (let i = 0; i < rd.pts.length - 1; i++) {
           const [x0, z0] = rd.pts[i], [x1, z1] = rd.pts[i + 1], len = Math.hypot(x1 - x0, z1 - z0), k = Math.max(1, Math.ceil(len / 6));
           for (let j = 0; j < k; j++) pts.push([x0 + ((x1 - x0) * j) / k, z0 + ((z1 - z0) * j) / k]);
@@ -102,7 +116,7 @@ export class World {
           if (i > 0) dist += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
           for (const s of [-1, 1]) {
             const x = p[0] - dz * s * rd.w / 2, z = p[1] + dx * s * rd.w / 2;
-            pos.push(x, T0.getHeight(x, z) + 0.12, z); nor.push(0, 1, 0); uv.push(s < 0 ? 0 : 1, dist / 16);
+            pos.push(x, T0.getHeight(x, z) + lift, z); nor.push(0, 1, 0); uv.push(s < 0 ? 0 : 1, dist / 16);
           }
           n += 2;
           if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -112,7 +126,8 @@ export class World {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setIndex(n > 65000 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: T.road, polygonOffset: true, polygonOffsetFactor: groups[g], polygonOffsetUnits: groups[g] }));
+      const par = g === 'd' ? { color: '#b08d60' } : { map: T.road };
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ ...par, polygonOffset: true, polygonOffsetFactor: g === 'c' ? -1 : 0, polygonOffsetUnits: groups[g] * 2 }));
       m.receiveShadow = true; this.group.add(m);
     }
   }
@@ -131,11 +146,13 @@ export class World {
   makeVehicleSpots() {
     const r = mulberry32(4242); this.vehicleSpots = [];
     const cand = this.roads.filter((rd) => rd.group === 'c' || rd.group === 'h');
-    for (let tries = 0; tries < 200 && this.vehicleSpots.length < 18; tries++) {
+    for (let tries = 0; tries < 400 && this.vehicleSpots.length < 18; tries++) {
       const rd = cand[Math.floor(r() * cand.length)], i = Math.floor(r() * (rd.pts.length - 1)), a = rd.pts[i], b = rd.pts[i + 1], t = r();
-      const x = a[0] + (b[0] - a[0]) * t + 3.2, z = a[1] + (b[1] - a[1]) * t, h = this.terrain.getHeight(x, z);
-      if (h < 1.5 || this.col.blocked(x, z, 2.6, h, 2) || this.vehicleSpots.some((v) => Math.hypot(v.x - x, v.z - z) < 90)) continue;
-      this.vehicleSpots.push({ x, z, yaw: Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), kind: (() => { const q = r(); return q < 0.4 ? 'jeep' : q < 0.7 ? 'buggy' : 'moto'; })() });
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      // encostado na beira da pista, do lado direito
+      const off = Math.max(1.2, rd.w / 2 - 1.3), x = a[0] + (b[0] - a[0]) * t - dz * off, z = a[1] + (b[1] - a[1]) * t + dx * off, h = this.terrain.getHeight(x, z);
+      if (h < 1.5 || this.col.blocked(x, z, 2.2, h, 2) || locate(this.bIndex, x, z) || this.vehicleSpots.some((v) => Math.hypot(v.x - x, v.z - z) < 90)) continue;
+      this.vehicleSpots.push({ x, z, yaw: Math.atan2(-dx, -dz), kind: (() => { const q = r(); return q < 0.4 ? 'jeep' : q < 0.7 ? 'buggy' : 'moto'; })() });
     }
   }
 
@@ -158,6 +175,7 @@ export class World {
     g.putImageData(img, 0, 0);
     const w2m = (v) => ((v + MAP.half) / MAP.size) * S;
     for (const st of this.settlements) { g.fillStyle = 'rgba(120,120,116,0.55)'; g.beginPath(); g.arc(w2m(st.def.x), w2m(st.def.z), (st.def.r / MAP.size) * S, 0, 6.3); g.fill(); }
+    g.fillStyle = 'rgba(196,204,150,0.6)'; for (const q of this.lots) g.fillRect(w2m(q.x0) + 0.3, w2m(q.z0) + 0.3, ((q.x1 - q.x0) / MAP.size) * S - 0.6, ((q.z1 - q.z0) / MAP.size) * S - 0.6);
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const rd of this.roads) { g.strokeStyle = rd.group === 'c' ? 'rgba(236,222,170,0.95)' : 'rgba(225,220,205,0.9)'; g.lineWidth = Math.max(1.2, (rd.w / MAP.size) * S * 1.3); g.beginPath(); rd.pts.forEach((p, i) => (i ? g.lineTo(w2m(p[0]), w2m(p[1])) : g.moveTo(w2m(p[0]), w2m(p[1])))); g.stroke(); }
     for (const b of this.buildings) { g.fillStyle = '#4b4b4a'; g.fillRect(w2m(b.x0), w2m(b.z0), Math.max(1.5, ((b.x1 - b.x0) / MAP.size) * S), Math.max(1.5, ((b.z1 - b.z0) / MAP.size) * S)); }
@@ -167,7 +185,21 @@ export class World {
   // altura do terreno e utilidades de movimento
   height(x, z) { return this.terrain.getHeight(x, z); }
   isWater(x, z) { return this.terrain.getHeight(x, z) < -0.4; }
-  setQuality(q) { this.veg.setDensity(q.trees, q.rocks); this.grass.setLevel(q.detail || 0); GU.uWind.value = q.detail ? 1 : 0; GU.uWave.value = q.detail ? 1 : 0; }
+  setQuality(q) { this.lowDetail = !q.detail; this.veg.setDensity(q.trees, q.rocks); this.grass.setLevel(q.detail || 0); GU.uWind.value = q.detail ? 1 : 0; GU.uWave.value = q.detail ? 1 : 0; }
+
+  // liga só o que está perto da câmera (móveis, muros, jardins e postes); de noite as casas ficam com luz quente
+  update(x, z, night = 0) {
+    const low = this.lowDetail;
+    cull(this.innerCells, x, z, low ? 30 : 46); cull(this.detailCells, x, z, low ? 90 : 160);
+    for (const s of this.shells) s.mesh.visible = Math.hypot(x - s.x, z - s.z) < s.r + (low ? 50 : 120);
+    for (const m of this.veg.meshes) if (m.userData.fixed) { const s = m.boundingSphere; m.visible = Math.hypot(x - s.center.x, z - s.center.z) - s.radius < (low ? 170 : 320); }
+    this.intMat.color.setRGB(1 - night * 0.22, 1 - night * 0.34, 1 - night * 0.52); this.glowMat.color.setScalar(0.62 + night * 0.38);
+  }
+
+  // em qual construção (e cômodo) está o ponto
+  indoor(x, z) { return locate(this.bIndex, x, z); }
+  // próximo ponto a seguir para ir de `from` até `to`: usa as portas e desvia das casas
+  nav(from, to) { return navStep(this.bIndex, from, to); }
 
   // posição de terra firme mais próxima na direção do centro da ilha
   nearestLand(x, z) {

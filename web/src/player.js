@@ -205,17 +205,21 @@ export class PlayerController {
         const hy = this.sy + this.camH - dip, ss = sh < 0 ? -1 : 1, ts = W.col.raycast(this.sx, hy, this.sz, rx * ss, 0, rz * ss, Math.abs(sh) + 0.25);
         if (ts < Math.abs(sh) + 0.24) sh = ss * Math.max(0, ts - 0.25); // parede ao lado: o ombro encosta, sem atravessar
         pivot.set(this.sx + rx * sh, hy, this.sz + rz * sh);
-        dist = this.scoped ? 1.4 : (p.prone ? 2.7 : p.crouch ? 3.1 : 3.7) * cm * (1 + spr * 0.08);
-        fovT = this.scoped ? 68 / p.zoom : 66 + clamp((p.speed - 4.6) / 3.6, 0, 1) * 6 - dip * 6;
+        // dentro de casa a câmera chega mais perto e abre um pouco o ângulo
+        const hit = W.indoor(p.pos.x, p.pos.z), ind = !!hit && p.pos.y < hit.b.gy + 3; this.indoors = ind;
+        dist = this.scoped ? (ind ? 1.1 : 1.4) : ind ? 2.35 * cm : (p.prone ? 2.7 : p.crouch ? 3.1 : 3.7) * cm * (1 + spr * 0.08);
+        fovT = this.scoped ? 68 / p.zoom : (ind ? 72 : 66) + clamp((p.speed - 4.6) / 3.6, 0, 1) * 6 - dip * 6;
       }
       // parede atrás: aproxima na hora; ao liberar (ou mirar), a distância muda suavemente, sem "pulos"
-      const want = dist, t = W.col.raycast(pivot.x, pivot.y, pivot.z, -_a.x, -_a.y, -_a.z, want), hit = t < want - 1e-3, lim = hit ? Math.max(0.45, t - 0.3) : want;
+      const ind = this.indoors && p.state === 'ground';
+      const want = dist, t = W.col.raycast(pivot.x, pivot.y, pivot.z, -_a.x, -_a.y, -_a.z, want), hit = t < want - 1e-3, lim = hit ? (ind ? Math.max(0.05, t - 0.22) : Math.max(0.45, t - 0.3)) : want;
+      const near = ind ? 0.12 : 0.3; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
       if (this.distS == null || (hit && lim < this.distS)) this.distS = lim; else this.distS += (lim - this.distS) * Math.min(1, dt * 10);
       dist = this.camDist = this.distS; // o tiro parte da distância real da câmera
       cam.position.set(pivot.x - _a.x * dist, pivot.y - _a.y * dist, pivot.z - _a.z * dist);
       const gh = W.height(cam.position.x, cam.position.z) + 0.3; if (cam.position.y < gh) cam.position.y = gh;
       cam.rotation.set(pitch, yaw, 0);
-      if (p.state === 'ground' && p.alive) { p.char.root.visible = dist > 0.9; }
+      if (p.state === 'ground' && p.alive) { p.char.root.visible = dist > 0.75; }
     }
     if (this.shake > 0) { cam.rotation.x += (Math.random() - 0.5) * 0.05 * this.shake; cam.rotation.y += (Math.random() - 0.5) * 0.05 * this.shake; this.shake = Math.max(0, this.shake - dt * 1.6); }
     if (Math.abs(cam.fov - fovT) > 0.05) { cam.fov += (fovT - cam.fov) * Math.min(1, dt * 7); cam.updateProjectionMatrix(); }

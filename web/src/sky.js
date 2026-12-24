@@ -78,7 +78,7 @@ export class Sky {
     this.t = t;
     // 0..1 = tarde → pôr do sol (2 trechos); 1..2 = pôr do sol → noite
     const f = t <= 1 ? t * 2 : 2 + (t - 1), i = Math.min(2, Math.floor(f)), k = f - i, a = KEYS[i], b = KEYS[i + 1];
-    const nd = clamp(f - 2, 0, 1), dk = 1 - 0.9 * nd;
+    const nd = clamp(f - 2, 0, 1), dk = 1 - 0.9 * nd; this.night = nd;
     this.stars.visible = nd > 0.25; this.stars.material.opacity = clamp((nd - 0.25) * 1.6, 0, 1) * (1 - this.gray * 0.8);
     const mix = (x, y) => new THREE.Color(x).lerp(new THREE.Color(y), k);
     const el = lerp(a.sunEl, b.sunEl, k) * Math.PI / 180, az = this.az;

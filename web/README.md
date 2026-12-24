@@ -136,3 +136,12 @@ O save `ultimazona.save.v1` continua o mesmo. O multiplayer online e as contas (
 - **Câmera:** não atravessa parede pelo ombro, aproxima na hora e volta suave, segue o corpo sem tremer; o tiro usa a distância real da câmera.
 - Corrigidos dois erros da 0.8.0: a gola cobria o rosto e a mão esquerda não segurava a arma.
 
+
+## Versão 0.9.0 (Cidades e Casas)
+O save continua o mesmo.
+- **Cidades reorganizadas** (`src/settlements.js`): quadras e lotes alinhados, ruas com calçadas, meio-fio, faixas de pedestres, postes, lixeiras, árvores e carros estacionados; praças; vilas com rua de terra e hortas. As estradas entre localidades saem do fim de uma rua.
+- **Quintais** (`src/yards.js`): muros baixos (dá para pular), portão, caminho, caixa de correio, canteiros, árvores, mesa, churrasqueira, horta, depósito, varal ou piscina.
+- **Casas mobiliadas** (`src/interiors.js`): sala, cozinha, quartos e banheiro, com colisão nos móveis. Nos prédios só o térreo é acessível. Galpões têm estantes, escritório e banheiro.
+- **Navegação** (`src/nav.js`): bots entram pela porta, andam entre os cômodos, contornam casas e pulam muros.
+- **Desempenho:** móveis e quintais só são desenhados de perto (`src/chunks.js`), interiores sem cálculo de luz, geometria compacta.
+- Corrigidos: árvore escondida pela qualidade ainda colidia; tiros podiam atravessar quinas; contêineres em cima da rua do porto; estradas cortando casas; grama na beira do asfalto; queda de paraquedas atravessando telhado; itens dentro de paredes.

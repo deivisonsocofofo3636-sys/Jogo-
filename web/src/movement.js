@@ -52,6 +52,12 @@ export function stepAir(match, a, dirx, dirz, dive, brake, dt) {
   }
   a.pos.x += a.vel.x * dt; a.pos.y += a.vel.y * dt; a.pos.z += a.vel.z * dt;
   const rr = Math.hypot(a.pos.x, a.pos.z); if (rr > 1100) { a.pos.x *= 1100 / rr; a.pos.z *= 1100 / rr; }
+  // não atravessa telhado nem parede caindo: desliza para fora da construção
+  const hit = W.indoor(a.pos.x, a.pos.z);
+  if (hit && a.pos.y < hit.b.roofY + 0.6) {
+    const b = hit.b, l = a.pos.x - b.x0, r = b.x1 - a.pos.x, t = a.pos.z - b.z0, d = b.z1 - a.pos.z, m = Math.min(l, r, t, d);
+    if (m === l) a.pos.x = b.x0 - 0.5; else if (m === r) a.pos.x = b.x1 + 0.5; else if (m === t) a.pos.z = b.z0 - 0.5; else a.pos.z = b.z1 + 0.5;
+  }
   a.speed = Math.hypot(a.vel.x, a.vel.z);
   return a.pos.y - W.height(a.pos.x, a.pos.z); // altura sobre o solo
 }
@@ -62,6 +68,7 @@ export function openChute(a) { if (a.state === 'fall') { a.state = 'chute'; a.ch
 export function land(match, a) {
   const W = match.world; a.state = 'ground'; a.onGround = true; a.vy = 0; a.chute.visible = false; a.vel.set(0, 0, 0); a.char.root.rotation.x = 0;
   if (W.height(a.pos.x, a.pos.z) < -0.4) { const [x, z] = W.nearestLand(a.pos.x, a.pos.z); a.pos.x = x; a.pos.z = z; }
+  const hit = W.indoor(a.pos.x, a.pos.z); if (hit) { a.pos.x = hit.b.door.out.x; a.pos.z = hit.b.door.out.z; }
   const p = { x: a.pos.x, z: a.pos.z }; W.col.resolve(p, 0.4, W.height(p.x, p.z), 1.8); a.pos.x = p.x; a.pos.z = p.z;
   a.pos.y = W.height(a.pos.x, a.pos.z); a.fireCd = 0.4;
   if (a.isPlayer) Audio.play('land');

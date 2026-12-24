@@ -49,7 +49,7 @@ export class Crates {
     for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
     for (let i = 0, n = 0; i < spots.length && n < nChests; i++) {
       const p = spots[i]; if (this.list.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 22)) continue;
-      const c = this.mk('chest', p.x, p.z, W.height(p.x, p.z)); c.bld = p.bld; c.tier = 0.5 + rnd() * 0.4; n++;
+      const q = { x: p.x, z: p.z }; W.col.resolve(q, 0.55, W.height(p.x, p.z), 1); const c = this.mk('chest', q.x, q.z, W.height(q.x, q.z)); c.bld = p.bld; c.tier = 0.5 + rnd() * 0.4; n++;
     }
     for (const st of W.settlements) {
       const d = st.def, n = d.type === 'city' ? 2 : d.type === 'port' || d.type === 'town' ? 1 : 0;
@@ -64,8 +64,9 @@ export class Crates {
   freeSpot(x, z, r0, rMax) {
     const W = this.m.world;
     for (let r = r0; r <= rMax; r += 4) for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = W.height(px, pz);
-      if (h > 1.2 && !W.col.blocked(px, pz, 2.2, h, 2.2) && !this.list.some((c) => Math.hypot(c.x - px, c.z - pz) < 8)) return [px, pz];
+      const a = (i / 12) * TAU + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = W.height(px, pz), T = W.trainSpot;
+      if (this.m.mode.id === 'train' && T && Math.abs(px - T.x) < 14 && pz < T.z + 12 && pz > T.z - 126) continue; // não atrapalha o campo de tiro
+      if (h > 1.2 && !W.indoor(px, pz) && !W.col.blocked(px, pz, 2.2, h, 2.2) && !this.list.some((c) => Math.hypot(c.x - px, c.z - pz) < 8)) return [px, pz];
     }
     return null;
   }

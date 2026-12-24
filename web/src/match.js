@@ -176,7 +176,7 @@ export class Match {
     const z = this.zone.to.r > 0 ? this.zone.to : this.zone.cur, W = this.world; this.dropT = AIRDROP.every;
     for (let t = 0; t < 14; t++) {
       const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * Math.max(10, z.r * 0.8), x = z.x + Math.cos(a) * d, zz = z.z + Math.sin(a) * d, h = W.height(x, zz);
-      if (h < 2 || W.col.blocked(x, zz, 3, h, 2.5)) continue;
+      if (h < 2 || W.col.blocked(x, zz, 3, h, 2.5) || W.indoor(x, zz)) continue;
       this.crates.spawnDrop(x, zz); this.drops++; this.hud.banner('SUPRIMENTO AÉREO', 'Uma caixa está descendo · veja no mapa e na bússola', 4200); Audio.play('zone'); return;
     }
   }
@@ -269,6 +269,7 @@ export class Match {
     for (const a of this.actors) this.syncActor(a, dt);
     this.loot.update(dt, this.player.pos.x, this.player.pos.z);
     this.pc.updateCamera(dt);
+    this.world.update(this.camera.position.x, this.camera.position.z, this.sky.night || 0);
     this.sky.follow(this.camera.position, this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos, dt);
     this.fx.update(dt); this.weather.update(dt, this.camera.position);
     tickGfx(dt); { const f = this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos; this.world.grass.update(f.x, f.z, f.y); }

@@ -3,7 +3,7 @@
 import { MAP } from './config.js';
 import { rayAABB, rayCyl } from './util.js';
 
-const CS = 16, GW = Math.ceil(MAP.size / CS) + 2;
+const CS = 8, GW = Math.ceil(MAP.size / CS) + 2;
 
 export class Colliders {
   constructor(terrain) {
@@ -72,7 +72,7 @@ export class Colliders {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const arr = this.cells[j * GW + i]; if (!arr) continue;
         for (const c of arr) {
-          if (y + hgt <= c.y0 || y >= c.y1) continue;
+          if (c.off || y + hgt <= c.y0 || y >= c.y1) continue;
           if (c.t === 0) {
             const dx = p.x - c.x, dz = p.z - c.z, d2 = dx * dx + dz * dz, rr = r + c.r;
             if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.001; p.x = c.x + (dx / d) * rr; p.z = c.z + (dz / d) * rr; hit = true; }
@@ -99,7 +99,7 @@ export class Colliders {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const arr = this.cells[j * GW + i]; if (!arr) continue;
       for (const c of arr) {
-        if (y + hgt <= c.y0 || y >= c.y1) continue;
+        if (c.off || y + hgt <= c.y0 || y >= c.y1) continue;
         if (c.t === 0) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < (r + c.r) * (r + c.r)) return true; }
         else { const cx = Math.max(c.x0, Math.min(x, c.x1)), cz = Math.max(c.z0, Math.min(z, c.z1)); if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true; }
       }
@@ -111,17 +111,21 @@ export class Colliders {
   raycast(ox, oy, oz, dx, dy, dz, max) {
     let best = max;
     this.stamp++;
-    // DDA 2D na grade
-    const ex = ox + dx * max, ez = oz + dz * max, steps = Math.ceil(Math.hypot(ex - ox, ez - oz) / (CS * 0.5)) + 1;
-    for (let s = 0; s <= steps; s++) {
-      const f = s / steps, x = ox + (ex - ox) * f, z = oz + (ez - oz) * f, i = this.cellOf(x), j = this.cellOf(z);
-      if (i < 0 || j < 0 || i >= GW || j >= GW) continue;
-      const arr = this.cells[j * GW + i]; if (!arr) continue;
-      for (const c of arr) {
-        if (c.mark === this.stamp) continue; c.mark = this.stamp;
-        const t = c.t === 0 ? rayCyl(ox, oy, oz, dx, dy, dz, c.x, c.z, c.r, c.y0, c.y1) : rayAABB(ox, oy, oz, dx, dy, dz, c.x0, c.y0, c.z0, c.x1, c.y1, c.z1);
-        if (t < best) best = t;
+    // travessia exata da grade (Amanatides & Woo): não pula quinas de células, e para assim que o acerto está antes da próxima célula
+    const half = MAP.half, sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tdx = Math.abs(dx) > 1e-9 ? CS / Math.abs(dx) : Infinity, tdz = Math.abs(dz) > 1e-9 ? CS / Math.abs(dz) : Infinity;
+    let i = this.cellOf(ox), j = this.cellOf(oz);
+    let tx = tdx === Infinity ? Infinity : (((sx > 0 ? i : i - 1) * CS - half) - ox) / dx, tz = tdz === Infinity ? Infinity : (((sz > 0 ? j : j - 1) * CS - half) - oz) / dz;
+    for (let n = 0; n < 600; n++) {
+      if (i >= 0 && j >= 0 && i < GW && j < GW) {
+        const arr = this.cells[j * GW + i];
+        if (arr) for (const c of arr) {
+          if (c.mark === this.stamp) continue; c.mark = this.stamp; if (c.off) continue;
+          const t = c.t === 0 ? rayCyl(ox, oy, oz, dx, dy, dz, c.x, c.z, c.r, c.y0, c.y1) : rayAABB(ox, oy, oz, dx, dy, dz, c.x0, c.y0, c.z0, c.x1, c.y1, c.z1);
+          if (t < best) best = t;
+        }
       }
+      const exit = Math.min(tx, tz); if (exit >= best) break;
+      if (tx < tz) { i += sx; tx += tdx; } else { j += sz; tz += tdz; }
     }
     this.hitDyn = null; let dynT = Infinity;
     for (const c of this.dyn) { const t = this._rayDyn(c, ox, oy, oz, dx, dy, dz, best); if (t < best) { best = t; dynT = t; this.hitDyn = c; } }

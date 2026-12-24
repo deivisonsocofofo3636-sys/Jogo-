@@ -107,7 +107,7 @@ export class Grass {
     const st = L.step, R = L.R, i0 = Math.floor((x - R) / st), i1 = Math.ceil((x + R) / st), j0 = Math.floor((z - R) / st), j1 = Math.ceil((z + R) / st);
     const near = SETTLEMENTS.filter((s) => (s.type === 'city' || s.type === 'port') && Math.hypot(x - s.x, z - s.z) < s.r * 1.1 + R + 4); // cidade/porto são de concreto
     // casas: sem grama atravessando o piso
-    const houses = (W.buildings || []).filter((b) => b.x1 > x - R - 1 && b.x0 < x + R + 1 && b.z1 > z - R - 1 && b.z0 < z + R + 1);
+    const houses = (W.buildings || []).concat(W.noGrass || []).filter((b) => b.x1 > x - R - 1 && b.x0 < x + R + 1 && b.z1 > z - R - 1 && b.z0 < z + R + 1);
     let n = 0;
     for (let j = j0; j <= j1 && n < this.max; j++) for (let i = i0; i <= i1 && n < this.max; i++) {
       const px = (i + hash(i, j, 1) * 0.9) * st, pz = (j + hash(i, j, 2) * 0.9) * st, d = Math.hypot(px - x, pz - z);
@@ -115,7 +115,7 @@ export class Grass {
       const h = T.getHeight(px, pz); if (h < 2.6 || h > 62) continue;
       if (near.some((s) => Math.hypot(px - s.x, pz - s.z) < s.r * 1.02)) continue;
       if (houses.some((b) => px > b.x0 - 0.4 && px < b.x1 + 0.4 && pz > b.z0 - 0.4 && pz < b.z1 + 0.4)) continue;
-      if (W.roadHash && W.roadHash.near(px, pz, 1.2)) continue;
+      if (W.roadHash && W.roadHash.on(px, pz, 0.35)) continue;
       if (T.slope(px, pz) > 0.55) continue;
       if (W.col.blocked(px, pz, 0.15, h + 0.1, 0.4)) continue;
       const fade = clamp((R - d) / 7, 0, 1), k = hash(i, j, 3), sc = (0.7 + k * 0.75) * (0.35 + 0.65 * fade) * (h < 4 ? 0.7 : 1);

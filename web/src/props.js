@@ -14,6 +14,8 @@ export function buildProps(world, material) {
   const free = (x, z, rad) => {
     const h = T.getHeight(x, z); if (h < 1.2 || T.slope(x, z) > 0.32 || col.blocked(x, z, rad, h, 2)) return false;
     for (const b of bl) if (x > b.x0 - 1.5 - rad && x < b.x1 + 1.5 + rad && z > b.z0 - 1.5 - rad && z < b.z1 + 1.5 + rad) return false;
+    for (const q of world.noGrass) if (x > q.x0 - rad && x < q.x1 + rad && z > q.z0 - rad && z < q.z1 + rad) return false; // ruas e praças
+    for (const q of world.lots) if (x > q.x0 - rad && x < q.x1 + rad && z > q.z0 - rad && z < q.z1 + rad) return false; // quintais
     return true;
   };
   const inAny = (x, z, m = 0) => SETTLEMENTS.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + m);

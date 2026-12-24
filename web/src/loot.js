@@ -84,7 +84,7 @@ export class LootManager {
   write(it, bob) {
     this.e.set(0, it.rot, 0); this.q.setFromEuler(this.e); this.p.set(it.x, it.y + 0.4 + bob, it.z); this.s.setScalar(it.vr.k);
     this.m.compose(this.p, this.q, this.s); it.vr.mesh.setMatrixAt(it.vi, this.m); it.vr.mesh.instanceMatrix.needsUpdate = true;
-    this.p.set(it.x, it.y, it.z); this.s.set(1, 1, 1); this.m.compose(this.p, this.q, this.s); this.beams.setMatrixAt(it.idx, this.m);
+    this.p.set(it.x, it.y, it.z); this.s.set(1, this.world.indoor(it.x, it.z) ? 0.2 : 1, 1); this.m.compose(this.p, this.q, this.s); this.beams.setMatrixAt(it.idx, this.m);
     this.beams.instanceMatrix.needsUpdate = true;
   }
 
@@ -107,7 +107,8 @@ export class LootManager {
     this.clear();
     for (const p of this.world.lootPoints) {
       const n = (p.bld ? (r() < 0.55 ? 2 : 1) : r() < 0.7 ? 1 : 0) + (r() < boost ? 1 : 0);
-      for (let k = 0; k < n; k++) { const it = this.spawn(rollItem(r, Math.min(1, p.tier)), p.x + (r() - 0.5) * 1.8, p.z + (r() - 0.5) * 1.8); if (it) it.bld = p.bld; }
+      for (let k = 0; k < n; k++) { const j = p.bld ? 0.8 : 1.8, q = { x: p.x + (r() - 0.5) * j, z: p.z + (r() - 0.5) * j }; this.world.col.resolve(q, 0.3, this.world.height(q.x, q.z), 0.5); // nada de item preso em parede ou móvel
+        const it = this.spawn(rollItem(r, Math.min(1, p.tier)), q.x, q.z); if (it) it.bld = p.bld; }
     }
   }
 
