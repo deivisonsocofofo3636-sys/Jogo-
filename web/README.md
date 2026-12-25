@@ -145,3 +145,10 @@ O save continua o mesmo.
 - **Navegação** (`src/nav.js`): bots entram pela porta, andam entre os cômodos, contornam casas e pulam muros.
 - **Desempenho:** móveis e quintais só são desenhados de perto (`src/chunks.js`), interiores sem cálculo de luz, geometria compacta.
 - Corrigidos: árvore escondida pela qualidade ainda colidia; tiros podiam atravessar quinas; contêineres em cima da rua do porto; estradas cortando casas; grama na beira do asfalto; queda de paraquedas atravessando telhado; itens dentro de paredes.
+
+## Versão 0.9.1 (Código ADM)
+O save continua o mesmo.
+- Código secreto de administrador em **Presentes → Códigos**: libera todos os itens, ouro, diamantes, nível, maestria, passe Premium completo e fichas de evento.
+- Itens exclusivos dele: skin **ADM Suprema** (com coroa), **Asas do ADM**, arma **ADM Dourada** e paraquedas **Coroa do ADM**. Bots não usam e quem não tem não os vê.
+- O texto do código não fica no jogo nem neste repositório.
+

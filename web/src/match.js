@@ -8,7 +8,7 @@ import { IceWalls } from './icewall.js';
 import { Blobs, tickGfx } from './gfx.js';
 import { Weather, WEATHERS, rollWeather } from './weather.js';
 import { buildPlane, PLANE_SEATS } from './vehicles3d.js';
-import { CHARACTERS, OUTFITS, CHUTES, BOT_NAMES, WEAPONS, AMMO, MAP, MODES, AIRDROP } from './config.js';
+import { CHARACTERS, OUTFITS, CHUTES, BOT_NAMES, WEAPONS, AMMO, MAP, MODES, AIRDROP, pickPublic } from './config.js';
 import { SAVE, save } from './storage.js';
 import { PlayerController } from './player.js';
 import { stepAir, land } from './movement.js';
@@ -40,7 +40,7 @@ export class Match {
     this.player = new Actor(0, SAVE.name || 'Jogador', true, SAVE.char, SAVE.outfit, SAVE.chute, { pack: SAVE.pack, wskin: SAVE.wskin }); this.player.ab = abilityFor(SAVE.char); this.actors.push(this.player);
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < this.botCount; i++) {
-      const b = new Actor(i + 1, names[i % names.length] + (i >= names.length ? Math.floor(i / names.length) + 1 : ''), false, Math.floor(Math.random() * CHARACTERS.length), Math.floor(Math.random() * OUTFITS.length), Math.floor(Math.random() * CHUTES.length));
+      const b = new Actor(i + 1, names[i % names.length] + (i >= names.length ? Math.floor(i / names.length) + 1 : ''), false, Math.floor(Math.random() * CHARACTERS.length), pickPublic(OUTFITS), pickPublic(CHUTES));
       b.ai = new BotAI(b, this, 0.5 + Math.random() * 0.4); b.ai.acc = Math.random() * 0.1; this.bots.push(b); this.actors.push(b);
     }
     if (drop) {

@@ -2,13 +2,15 @@
 // (não importa progress.js: o progress.js é quem chama onMatch)
 import { SAVE, save } from './storage.js';
 import { hooks, initEconomy, earn, addMastery, dayKey, masteryLv } from './economy.js';
-import { ensurePass, addPassXp } from './pass.js';
+import { ensurePass, addPassXp, cumXp } from './pass.js';
+import { PASS_LEVELS } from './passdata.js';
 import { ensureEvent, addTok, onMatchEvent, tokName } from './events.js';
 import { ensureWeekly, weeklyProgress } from './quests.js';
 import { CHARACTERS } from './config.js';
 
 export function initMeta() {
   hooks.pxp = addPassXp; hooks.tok = addTok; hooks.tokName = tokName;
+  hooks.adm = () => { const P = ensurePass(); P.premium = true; P.xp = cumXp(PASS_LEVELS); ensureEvent(); SAVE.ev.tok = Math.max(SAVE.ev.tok || 0, 99999); };
   initEconomy(); ensurePass(); ensureEvent(); ensureWeekly();
 }
 

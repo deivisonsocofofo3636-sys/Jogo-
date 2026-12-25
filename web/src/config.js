@@ -52,6 +52,7 @@ export const OUTFITS = [
   { id: 17, name: 'Lenda da Zona',    jacket: '#ff6a1a', pants: '#17110b', accent: '#ffd23a', price: 0 },
   { id: 18, name: 'Tigre Dourado',    jacket: '#f0a020', pants: '#3a2a10', accent: '#2b1a05', price: 0 },
   { id: 19, name: 'Festival',         jacket: '#ff4fa0', pants: '#2a1850', accent: '#3df0c0', price: 0 },
+  { id: 20, name: 'ADM Suprema',      jacket: '#14141a', pants: '#201a2e', accent: '#ffd700', price: 0, adm: true, crown: true },
 ];
 
 export const CHUTES = [
@@ -68,6 +69,7 @@ export const CHUTES = [
   { id: 10, name: 'Verde Floresta', colors: ['#2f7a3a', '#d8e8a0'], price: 0 },
   { id: 11, name: 'Tigre',      colors: ['#f0a020', '#1a1a1a'], price: 0 },
   { id: 12, name: 'Pirata',     colors: ['#1a1a1a', '#e8e8e8'], price: 0 },
+  { id: 13, name: 'Coroa do ADM', colors: ['#14141a', '#ffd700'], price: 0, adm: true },
 ];
 
 // Skins de arma (recolorem a arma do jogador) e mochilas (v0.7.0)
@@ -82,6 +84,7 @@ export const WSKINS = [
   { id: 7, name: 'Aurora Boreal',  base: '#173a45', accent: '#6dffb0' },
   { id: 8, name: 'Preto Fosco',    base: '#17181b', accent: '#8d96a3' },
   { id: 9, name: 'Tigre',          base: '#7a4a10', accent: '#ffd23a' },
+  { id: 10, name: 'ADM Dourada',   base: '#ffd700', accent: '#14141a', adm: true },
 ];
 export const BACKPACKS = [
   { id: 0, name: 'Original',        main: null,      trim: null,      strap: null,      shape: 'std' },
@@ -93,6 +96,7 @@ export const BACKPACKS = [
   { id: 6, name: 'Asas de Fênix',   main: '#ff6a1a', trim: '#ffd23a', strap: '#7a1f00', shape: 'wings' },
   { id: 7, name: 'Escolar Laranja', main: '#ff8a1f', trim: '#ffffff', strap: '#7a3a05', shape: 'std' },
   { id: 8, name: 'Tigre',           main: '#f0a020', trim: '#1a1a1a', strap: '#5a3a10', shape: 'big' },
+  { id: 9, name: 'Asas do ADM',     main: '#ffd700', trim: '#fff6c8', strap: '#14141a', shape: 'wings', adm: true },
 ];
 
 export const WEAPONS = {
@@ -214,3 +218,6 @@ export const EMOTE_SLOTS = 6; // quantos emotes cabem na roda da partida
 
 // Suprimentos aéreos (só nos modos com zona)
 export const AIRDROP = { first: 85, every: 140, max: 3 };
+
+// sorteio de visual para bots e zumbis: itens exclusivos do ADM ficam de fora
+export const pickPublic = (list) => { const l = list.filter((i) => !i.adm); return l[Math.floor(Math.random() * l.length)].id; };

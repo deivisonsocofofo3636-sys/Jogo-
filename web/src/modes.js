@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Actor } from './actor.js';
 import { ZombieAI } from './bots.js';
 import { Vehicle } from './vehicle.js';
-import { CHARACTERS, OUTFITS, AMMO, WEAPONS, BOT_NAMES } from './config.js';
+import { CHARACTERS, OUTFITS, AMMO, WEAPONS, BOT_NAMES, pickPublic } from './config.js';
 import { SAVE } from './storage.js';
 import { zombify } from './character.js';
 import { fmtTime, TAU, clamp } from './util.js';
@@ -104,7 +104,7 @@ class ZombieLogic extends Logic {
     for (let t = 0; t < 14; t++) {
       const a = Math.random() * TAU, d = 42 + Math.random() * 34, x = P.pos.x + Math.cos(a) * d, z = P.pos.z + Math.sin(a) * d, h = W.height(x, z);
       if (h < 1.2 || W.col.blocked(x, z, 0.7, h, 1.8) || Math.hypot(x, z) > 980) continue;
-      const w = this.wave, z0 = new Actor(100 + this.spawned++, 'Zumbi', false, Math.floor(Math.random() * CHARACTERS.length), Math.floor(Math.random() * OUTFITS.length), 0);
+      const w = this.wave, z0 = new Actor(100 + this.spawned++, 'Zumbi', false, Math.floor(Math.random() * CHARACTERS.length), pickPublic(OUTFITS), 0);
       z0.isZombie = true; z0.team = 100; z0.ab = {}; z0.hp = Math.min(150, 45 + w * 8); zombify(z0.char); z0.char.zombie = true;
       z0.ai = new ZombieAI(z0, m, w); m.actors.push(z0); m.bots.push(z0); this.place(z0, x, z, Math.random() * TAU); z0.crouch = false; z0.char.setWeapon(null);
       return true;

@@ -2,10 +2,10 @@
 // Regras: nunca gasta sem saldo; todo resgate é marcado ANTES de entregar o prêmio (não dá para repetir); item repetido vira ouro.
 import { SAVE, save } from './storage.js';
 import { CATS, parseKey, info, BUNDLES, FREE_ITEMS, dupGold, getCfg } from './catalog.js';
-import { ABILITIES, MASTERY, EMOTE_SLOTS } from './config.js';
-import { addXp, levelInfo } from './levels.js';
+import { ABILITIES, MASTERY, EMOTE_SLOTS, CHARACTERS } from './config.js';
+import { addXp, levelInfo, xpNeed } from './levels.js';
 
-export const hooks = { pxp: null, tok: null, tokName: () => 'Fichas' }; // preenchidos por meta.js (passe e eventos)
+export const hooks = { pxp: null, tok: null, tokName: () => 'Fichas', adm: null }; // preenchidos por meta.js (passe e eventos)
 
 // ---------- datas ----------
 const p2 = (n) => String(n).padStart(2, '0');
@@ -81,6 +81,7 @@ export function describe(r) {
     case 'tok': return { ico: 'token', title: '+' + n, sub: hooks.tokName(), rar: 'rare' };
     case 'xp': return { ico: 'bolt', title: '+' + n + ' XP', sub: 'Nível', rar: 'common' };
     case 'pxp': return { ico: 'star', title: '+' + n + ' XP', sub: 'Passe', rar: 'rare' };
+    case 'note': return { ico: 'gift', title: r.title, sub: r.sub, rar: 'legend' };
     case 'item': { const { cat, id } = parseKey(r.k), i = info(cat, id); return { ico: 'item', item: i, title: i ? i.name : r.k, sub: r.dup ? `Repetido: +${r.gold} Ouro` : i ? CATS[cat].one : '', rar: i ? i.rar.k : 'common', cat, id }; }
   }
   return { ico: 'gift', title: '?', sub: '', rar: 'common' };
@@ -127,8 +128,33 @@ export const CODES = {
   ZONAVERMELHA: { r: [g(500), { t: 'pxp', n: 150 }], note: 'Zona Vermelha' },
   NATAL2026: { r: [d(25), g(500)], note: 'Natal 2026', until: '2027-01-15' },
 };
+// Código do ADM: o texto não fica dentro do jogo, só a impressão digital dele.
+const ADM_KEY = 618119225207249;
+function print53(t) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < t.length; i++) { const k = t.charCodeAt(i); a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return 4294967296 * (2097151 & b) + (a >>> 0);
+}
+export const ADM_MONEY = 999999;
+// Libera tudo. Pode ser digitado de novo (por exemplo, depois de uma atualização com itens novos).
+function redeemAdm() {
+  const first = !SAVE.codes.ADM; SAVE.codes.ADM = Date.now();
+  for (const c of Object.values(CATS)) for (const it of c.list) if (!SAVE[c.own].includes(it.id)) SAVE[c.own].push(it.id);
+  for (const e of CATS.emote.list) if (SAVE.emoteSlots.length < EMOTE_SLOTS && !SAVE.emoteSlots.includes(e.id)) SAVE.emoteSlots.push(e.id);
+  SAVE.coins = Math.max(bal('g'), ADM_MONEY); SAVE.gems = Math.max(bal('d'), ADM_MONEY);
+  let top = 0; for (let l = 1; l < 100; l++) top += xpNeed(l); SAVE.xp = Math.max(SAVE.xp || 0, top);
+  for (const ch of CHARACTERS) SAVE.cxp[ch.id] = Math.max(SAVE.cxp[ch.id] || 0, MASTERY[MASTERY.length - 1]);
+  const extras = [];
+  for (const k of Object.keys(CATS)) for (const it of CATS[k].list) if (it.adm) { extras.push({ t: 'item', k: k + ':' + it.id }); if (first) SAVE[CATS[k].eq] = it.id; } // já sai vestindo
+  if (hooks.adm) hooks.adm();
+  save();
+  return { ok: true, code: 'ADM', res: [{ t: 'note', title: 'TUDO LIBERADO', sub: 'Itens, passe e nível' }, ...extras, { t: 'gold', n: ADM_MONEY }, { t: 'gem', n: ADM_MONEY }] };
+}
 export function redeem(raw) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!code) return { ok: false, err: 'Digite um código.' };
+  if (print53(code) === ADM_KEY) return redeemAdm();
   const def = CODES[code]; if (!def) return { ok: false, err: 'Código inválido.' };
   if (def.until && dayKey() > def.until) return { ok: false, err: 'Este código expirou.' };
   if (SAVE.codes[code]) return { ok: false, err: 'Você já usou este código.' };

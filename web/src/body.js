@@ -66,6 +66,11 @@ export function makeGeos(ci, oi, bi = 0, lo = false) {
     if (C.style === 'pony') head.push(loft([[-0.17, 0.008, 0.008, 0.158], [-0.11, 0.028, 0.026, 0.168], [-0.03, 0.04, 0.036, 0.158], [0.035, 0.032, 0.032, 0.132], [0.065, 0.024, 0.024, 0.1]], hair), ball(0.028, ac, 0, 0.056, 0.116, 1, 1, 0.8, true));
     if (C.style === 'spiky') for (let i = 0; i < 9; i++) { const x = ((i % 5) - 2) * 0.042 + (i > 4 ? 0.021 : 0), z = i > 4 ? 0.04 : -0.022; head.push(part(new THREE.ConeGeometry(0.03, 0.095, 6), i % 3 ? hair : hl, x, 0.14 - Math.abs(x) * 0.22, z, z > 0 ? 0.35 : -0.3, 0, -x * 3.4)); }
   }
+  if (O.crown) { // coroa da skin do ADM
+    head.push(loft([[0.112, 0.096, 0.104, 0.012], [0.152, 0.104, 0.112, 0.012]], '#ffd700', false, false));
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU - Math.PI / 2; head.push(part(new THREE.ConeGeometry(0.022, 0.07, lo ? 4 : 6), '#ffd700', 0.101 * Math.cos(a), 0.185, 0.012 + 0.109 * Math.sin(a), 0, 0, 0)); }
+    head.push(ball(0.018, '#ff2d55', 0, 0.133, -0.098, 1, 1, 0.6, true));
+  }
   // acessório do herói
   if (C.acc === 'cap') head.push(loft([[0.05, 0.112, 0.122, 0.006], [0.085, 0.107, 0.116, 0.008], [0.122, 0.08, 0.088, 0.01], [0.145, 0.034, 0.038, 0.012]], ac, false, true), rb(0.15, 0.016, 0.1, 0.007, ad, 0, 0.056, -0.15, -0.06, 0, 0), ball(0.014, '#ffffff', 0, 0.148, 0.012, 1, 0.6, 1, true), rb(0.04, 0.03, 0.008, 0.004, '#ffffff', 0, 0.09, -0.11, -0.2, 0, 0));
   if (C.acc === 'goggles') { head.push(loft([[0.048, 0.112, 0.122, 0.006], [0.078, 0.108, 0.118, 0.008]], '#1c1f24', false, false)); for (const s of [-1, 1]) head.push(cyl(0.036, 0.036, 0.03, lo ? 7 : 12, '#1c1f24', s * 0.043, 0.064, -0.114, Math.PI / 2, 0, 0), cyl(0.028, 0.028, 0.008, lo ? 7 : 12, '#5fe8ff', s * 0.043, 0.064, -0.131, Math.PI / 2, 0, 0)); head.push(box(0.02, 0.012, 0.012, '#1c1f24', 0, 0.064, -0.118)); }

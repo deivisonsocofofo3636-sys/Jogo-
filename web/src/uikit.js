@@ -44,7 +44,7 @@ export function mergeRes(list) {
 export function rewTile(r, extra = '') {
   const d = describe(r); let ico;
   if (r.t === 'gold') ico = '<span class="coin big"></span>'; else if (r.t === 'gem') ico = '<span class="gem big"></span>'; else if (r.t === 'tok') ico = '<span class="tok big"></span>';
-  else if (r.t === 'xp') ico = `<span class="ci">${ICON.bolt}</span>`; else if (r.t === 'pxp') ico = `<span class="ci">${ICON.star}</span>`;
+  else if (r.t === 'note') ico = `<span class="ci">${ICON.star}</span>`; else if (r.t === 'xp') ico = `<span class="ci">${ICON.bolt}</span>`; else if (r.t === 'pxp') ico = `<span class="ci">${ICON.star}</span>`;
   else { const { cat, id } = parseKey(r.k), th = thFor(cat, id), url = th && THUMBS ? THUMBS.peek(th) : null; ico = th ? `<img data-th="${th}" alt=""${url ? ` src="${url}" class="ok"` : ''}>` : `<span class="ci">${ICON.smile}</span>`; }
   return `<div class="rt r-${d.rar}${extra}"><div class="rt-i">${ico}</div><b>${d.title}</b><small>${d.sub}</small></div>`;
 }

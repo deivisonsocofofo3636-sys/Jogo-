@@ -69,7 +69,8 @@ export function info(cat, id) {
   const cfg = getCfg(cat, id); if (!cfg) return null;
   const k = key(cat, id), sh = SHOP[k];
   let src = 'other', price = null, rar = RARS.common, how = '', extra = null;
-  if (BASE.has(k)) { src = 'base'; rar = RARS.base; how = 'Já vem com o jogo.'; }
+  if (cfg.adm) { rar = RARS.legend; how = 'Exclusivo do ADM.'; }
+  else if (BASE.has(k)) { src = 'base'; rar = RARS.base; how = 'Já vem com o jogo.'; }
   else if (sh || (cfg.price > 0 && (cat === 'outfit' || cat === 'chute'))) {
     src = 'shop'; price = sh ? sh.p : { cur: 'g', n: cfg.price }; rar = sh ? RARS[sh.r] : rarByPrice(cfg.price);
     how = `Compre na Loja por ${price.n} ${price.cur === 'd' ? 'diamantes' : 'de ouro'}.`;

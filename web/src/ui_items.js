@@ -36,10 +36,10 @@ export function mixItems(UI) {
   };
   P.renderCustom = function () {
     const cat = this.tab.custom, box = $('cards-custom'), st = box.scrollTop, tok = ++this.thTok, flt = this.filter.inv || 'all';
-    let items = allItems(cat); const own = items.filter((i) => E.owns(cat, i.id)).length;
+    let items = allItems(cat).filter((i) => !i.cfg.adm || E.owns(cat, i.id)); const own = items.filter((i) => E.owns(cat, i.id)).length, total = items.length;
     items = items.slice().sort((a, b) => (E.owns(cat, b.id) - E.owns(cat, a.id)) || (E.isEquipped(cat, b.id) - E.isEquipped(cat, a.id)) || a.id - b.id || 0);
     if (flt === 'own') items = items.filter((i) => E.owns(cat, i.id)); if (flt === 'lock') items = items.filter((i) => !E.owns(cat, i.id));
-    $('cat-title').textContent = TITLE[cat]; $('cat-count').textContent = `${own} / ${CATS[cat].list.length} seus`;
+    $('cat-title').textContent = TITLE[cat]; $('cat-count').textContent = `${own} / ${total} seus`;
     document.querySelectorAll('#inv-filter .fchip').forEach((b) => b.classList.toggle('on', b.dataset.f === flt));
     box.innerHTML = ''; if (this.sel.inv[cat] == null) this.sel.inv[cat] = eqDefault(cat); const sel = this.sel.inv[cat];
     if (!items.length) box.innerHTML = '<p class="empty">Nenhum item neste filtro.</p>';
