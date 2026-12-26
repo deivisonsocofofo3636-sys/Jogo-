@@ -41,6 +41,8 @@ export const ICON = {
   gun: '<svg viewBox="0 0 24 24"><path d="M2 9h13l2-2h5v4h-4l-1 2h-4l-1 5H8l1-5H2z"/></svg>',
   flag: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 5h13l-2.5 4L18 13H5"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
+  net: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>',
   gift: '<svg viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3 9h18v-0M12 9v11M12 9c-1-4-5.5-4.5-5.5-2S9 9 12 9zm0 0c1-4 5.5-4.5 5.5-2S15 9 12 9z"/></svg>',
 };
 
@@ -75,6 +77,7 @@ export const TEMPLATE = `
     <div id="modepick"><button class="mp-arrow" data-mode="-1" aria-label="Modo anterior">${ICON.back}</button><div class="mp-body"><small>MODO DE JOGO</small><b id="mode-name">BATTLE ROYALE</b><em id="mode-desc"></em></div><button class="mp-arrow next" data-mode="1" aria-label="Próximo modo">${ICON.back}</button></div>
     <nav class="menu-btns">
       <button class="btn primary big" id="btn-play"><span>JOGAR</span><i></i></button>
+      <button class="btn big" id="btn-online" data-go="online">${ICON.net}<span>ONLINE</span></button>
     </nav>
     <div class="menu-grid">
       <button class="tile" data-go="custom">${ICON.user}<span>Inventário</span></button>
@@ -91,7 +94,7 @@ export const TEMPLATE = `
   </div>
   <div class="rew-stack" id="rew-stack"></div>
   <button class="hero-plate" id="hero-plate" data-go="custom" aria-label="Trocar personagem"><span class="hp-l"><b id="hero-name">Rafa</b><small id="hero-role"></small></span><span class="hp-r">${ICON.shirt}<i>TROCAR</i></span></button>
-  <div class="menu-foot"><span>v0.9.1 · Código ADM</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.10.0 · Online</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -163,6 +166,11 @@ export const TEMPLATE = `
   <div class="ev-body" id="gifts-body"></div>
 </section>
 
+<section id="s-online" class="screen">
+  <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>ONLINE</h2><span class="net-st" id="net-st"><i></i><b>desconectado</b></span><div class="grow"></div></div>
+  <div class="on-body" id="on-body"></div>
+</section>
+
 <section id="s-settings" class="screen">
   <div class="top-row"><button class="icon-btn" data-back aria-label="Voltar">${ICON.back}</button><h2>CONFIGURAÇÕES</h2></div>
   <div class="set-panel" id="set-panel"></div>
@@ -179,7 +187,8 @@ export const TEMPLATE = `
     <div class="g g-all topleft"><div id="minimap"><canvas id="mini" width="300" height="300"></canvas><i class="north">N</i></div><div id="zoneinfo"><i></i><span id="zonetxt">—</span></div></div>
     <div class="g g-all topcenter"><div class="pill" id="pill-a"><b id="alive">11</b><small id="alive-l">VIVOS</small></div><div class="pill" id="pill-b"><b id="kills">0</b><small id="kills-l">ABATES</small></div><div class="pill" id="pill-c"><b id="pc-v">0</b><small id="pc-l">ONDA</small></div></div>
     <div class="g g-ground g-vehicle g-air" id="compwrap"><canvas id="compass" width="480" height="34"></canvas></div>
-    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila"><span class="ico bagico" style="--ix:2;--iy:2"></span></button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" id="emobtn" data-act="emote" data-k="B" aria-label="Emotes">${ICON.smile}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="trainbox" class="g g-ground"><div id="trainstat"></div><button class="btn small" data-act="trainReset"><span>ZERAR</span></button></div><div id="feed"></div></div>
+    <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn net-only" data-act="chat" aria-label="Chat">${ICON.chat}</button><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila"><span class="ico bagico" style="--ix:2;--iy:2"></span></button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" id="emobtn" data-act="emote" data-k="B" aria-label="Emotes">${ICON.smile}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="trainbox" class="g g-ground"><div id="trainstat"></div><button class="btn small" data-act="trainReset"><span>ZERAR</span></button></div><div id="feed"></div></div>
+    <div id="net-log" class="net-only" aria-live="polite"></div>
     <div id="emotes" class="g g-ground"><small>EMOTES</small><div>${EMOTE_BTNS}</div></div>
     <div id="fps" class="g g-all"></div>
     <div id="banner"><b></b><small></small></div>
@@ -213,6 +222,10 @@ export const TEMPLATE = `
 
   <div id="ov-map" class="overlay"><div class="ov-card map-card"><div class="ov-head"><h3>MAPA</h3><small id="map-help">Toque no mapa para marcar o local de pouso</small><button class="icon-btn" id="map-close">✕</button></div><div class="map-wrap"><canvas id="bigmap" width="900" height="900"></canvas></div></div></div>
   <div id="ov-bag" class="overlay"><div class="ov-card bag-card"><div class="ov-head"><h3>MOCHILA</h3><button class="icon-btn" id="bag-close">✕</button></div><div id="bag-body"></div></div></div>
+  <div id="ov-chat" class="overlay"><div class="ov-card chat-card"><div class="ov-head"><h3>CHAT</h3><button class="icon-btn" id="chat-close">✕</button></div>
+    <div class="quick" id="chat-quick"><button class="btn small">Aqui!</button><button class="btn small">Inimigo à vista!</button><button class="btn small">Preciso de cura</button><button class="btn small">Vamos juntos</button><button class="btn small">Boa!</button></div>
+    <form class="say" id="chat-form" autocomplete="off"><input id="chat-inp" maxlength="120" placeholder="Escreva sua mensagem" aria-label="Mensagem"><button class="btn primary small" type="submit"><span>ENVIAR</span></button></form>
+    <label class="chk" id="chat-team-l"><input type="checkbox" id="chat-team" checked> Só para o meu time</label></div></div>
   <div id="ov-pause" class="overlay"><div class="ov-card pause-card"><h3>PAUSADO</h3><button class="btn primary" id="p-resume">CONTINUAR</button><button class="btn" id="p-settings">CONFIGURAÇÕES</button><button class="btn danger" id="p-quit">SAIR DA PARTIDA</button></div></div>
 </section>
 

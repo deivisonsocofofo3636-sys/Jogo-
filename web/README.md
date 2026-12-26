@@ -152,3 +152,10 @@ O save continua o mesmo.
 - Itens exclusivos dele: skin **ADM Suprema** (com coroa), **Asas do ADM**, arma **ADM Dourada** e paraquedas **Coroa do ADM**. Bots não usam e quem não tem não os vê.
 - O texto do código não fica no jogo nem neste repositório.
 
+
+## Versão 0.10.0 (Modo ONLINE)
+- Botão **ONLINE** no menu: conta (usuário e senha, código de recuperação), ID único, foto, nível e estatísticas online, progresso na nuvem.
+- Salas com código, partida rápida, Solo/Duplas/Esquadrão, até 50 jogadores reais, chat na sala e na partida, reconexão. Não há bots no online.
+- O servidor valida dano, vida, inventário, loot, zona, paredes de gelo, granadas e vitória.
+- Ainda não tem no online: veículos, baús e suprimentos aéreos. Amigos e convites ficam para a próxima etapa.
+- Os modos offline não mudaram e não usam internet. O servidor está em `server/` (veja a branch `ultima-zona-servidor`).

@@ -17,6 +17,8 @@ import { Hud } from './hud.js';
 import { Match } from './match.js';
 import { MenuScene } from './menuscene.js';
 import { UI } from './ui.js';
+import { OnlineMatch } from './net/online.js';
+import { OnlineUI } from './net/ui_online.js';
 
 const $ = (id) => document.getElementById(id);
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -42,7 +44,7 @@ const app = {
     bar(0.35, 'Montando o cenário do menu...'); await frame();
     initMeta(); this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute, pack: SAVE.pack, wskin: SAVE.wskin });
     this.hud = new Hud(); this.hudEditor = new HudEditor(this);
-    this.ui = new UI(this);
+    this.ui = new UI(this); this.online = new OnlineUI(this);
     this.bindGlobal();
     this.resize();
     bar(0.7, 'Compilando shaders...'); await frame();
@@ -91,13 +93,14 @@ const app = {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
     addEventListener('blur', () => this.autoPause());
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.autoPause(); });
-    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Input.active) { if (this.ui.settingsOver) this.ui.closeSettingsOver(); else if (this.ui.cur === 'custom' || this.ui.cur === 'shop' || this.ui.cur === 'profile' || this.ui.cur === 'settings') this.ui.back(); } });
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Input.active) { if (this.ui.settingsOver) this.ui.closeSettingsOver(); else if (this.ui.cur === 'custom' || this.ui.cur === 'shop' || this.ui.cur === 'profile' || this.ui.cur === 'settings') this.ui.back(); else if (this.ui.cur === 'online') { this.online.leaveScreen(); this.ui.back(); } } });
     // botões da partida
     $('map-close').addEventListener('click', () => this.hud.closeOverlays());
     $('bag-close').addEventListener('click', () => this.hud.closeOverlays());
     $('p-resume').addEventListener('click', () => { Audio.play('click'); this.hud.closeOverlays(); });
     $('p-settings').addEventListener('click', () => { Audio.play('click'); this.ui.openSettingsOver(); });
     $('p-quit').addEventListener('click', async () => { Audio.play('click'); { const mm = this.match; if (await this.ui.confirm(mm && mm.mode.revive ? 'Voltar ao menu?' : 'Sair da partida?', mm ? mm.logic.quitText() : '')) this.toMenu(); } });
+    $('chat-close').addEventListener('click', () => this.hud.closeOverlays());
     // ponte com o app Android (botão Voltar e pausa ao sair do app)
     window.__back = () => {
       if (this.ui.settingsOver) { this.ui.closeSettingsOver(); return true; }
@@ -105,7 +108,8 @@ const app = {
       if (this.mode === 'game' && this.match) { if (this.hud.overlay) this.hud.closeOverlays(); else if (!this.match.over) this.hud.toggle('pause'); return true; }
       if (this.mode === 'loading' || this.starting) return true;
       if (this.ui.cur === 'result') { this.toMenu(); return true; }
-      if (['custom', 'shop', 'profile', 'settings'].includes(this.ui.cur)) { this.ui.back(); return true; }
+      if (this.ui.cur === 'online') this.online.leaveScreen();
+      if (['custom', 'shop', 'profile', 'settings', 'online', 'vault', 'pass', 'events', 'gifts'].includes(this.ui.cur)) { this.ui.back(); return true; }
       return false;
     };
     window.__appPause = () => this.autoPause();
@@ -138,11 +142,15 @@ const app = {
     this.applyQuality();
   },
 
+  // tela cheia + paisagem (precisa estar dentro do toque do usuário)
+  fullscreen() {
+    try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ok */ }
+  },
+
   async startMatch() {
     if (this.starting) return; this.starting = true;
     try {
-      // tela cheia + paisagem (precisa estar dentro do toque do usuário)
-      try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ok */ }
+      this.fullscreen();
       Audio.unlock(); Audio.music(false);
       const t0 = performance.now();
       this.mode = 'loading'; Input.active = false; Input.enabled = false; Input.reset();
@@ -165,9 +173,41 @@ const app = {
     } finally { this.starting = false; }
   },
 
+  // ---------- partida online ----------
+  // o servidor avisou que vai começar: carrega o mapa e responde "pronto"
+  prepareOnline() {
+    if (this.preparing) return this.preparing;
+    this.preparing = (async () => {
+      this.mode = 'loading'; Input.active = false; Input.enabled = false; Input.reset(); Audio.music(false);
+      await this.ui.go('loading', { noStack: true }); this.ui.tip(); this.ui.loading(0.02, 'Entrando na partida online...');
+      if (!this.world) await this.initGame((p, t) => this.ui.loading(p, t));
+      if (this.match) { this.match.dispose(); this.match = null; this.hud.attach(null); }
+      this.ui.loading(0.9, 'Esperando os outros jogadores');
+    })().finally(() => { this.preparing = null; });
+    return this.preparing;
+  },
+
+  async startOnline(msg, net) {
+    await this.prepareOnline();
+    const m = new OnlineMatch(this, msg, net); this.hud.attach(m); m.start(); this.match = m;
+    this.resize(); m.postUpdate(0.016); this.updateFog(1);
+    try { this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); } catch (e) { /* ok */ }
+    this.mode = 'game'; this.grace = 6; this.fpsAcc = this.fpsN = 0;
+    await this.ui.go('game', { noStack: true, quick: true });
+    Input.reset(); Input.active = true; Input.enabled = true;
+    return m;
+  },
+
+  // sai da tela de resultado / da partida online e volta para a sala
+  async backToLobby() {
+    await this.ui.go('online', { noStack: true }); this.ui.stack = ['menu'];
+    if (this.match) { this.match.dispose(); this.match = null; this.hud.attach(null); }
+  },
+
   onMatchEnd(res) { Input.enabled = false; Input.reset(); this.ui.result(res); this.ui.go('result', { noStack: true }); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) { /* ok */ } },
 
   async toMenu() {
+    if (this.match && this.match.online) this.online.abandon();
     await this.ui.go('menu', { noStack: true });
     if (this.match) { this.match.dispose(); this.match = null; this.hud.attach(null); }
   },
@@ -184,6 +224,7 @@ const app = {
     if (Input.pressed('pause')) { if (ui.settingsOver) ui.closeSettingsOver(); else if (h.overlay) h.closeOverlays(); else if (!m.over) h.toggle('pause'); }
     if (m.over || ui.settingsOver) return;
     if (Input.pressed('map')) h.toggle('map');
+    if (Input.pressed('chat') && m.online) h.toggle('chat');
     if (Input.pressed('bag') && m.player.alive && m.player.state !== 'plane') h.toggle('bag');
   },
 
@@ -213,7 +254,7 @@ const app = {
       if (Input.active) this.handleInput();
       m.update(dt); this.cabinLight(); this.updateFog(dt);
       if (!m.paused && !m.over) this.adaptive(dt);
-      if (!m.paused || this.dirty) { r.render(this.scene, this.camera); this.dirty = false; } // em pausa o último quadro permanece na tela (economiza bateria)
+      if (!m.paused || this.dirty || m.online) { r.render(this.scene, this.camera); this.dirty = false; } // em pausa o último quadro permanece na tela (economiza bateria)
     }
   },
 };

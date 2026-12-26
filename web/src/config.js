@@ -221,3 +221,7 @@ export const AIRDROP = { first: 85, every: 140, max: 3 };
 
 // sorteio de visual para bots e zumbis: itens exclusivos do ADM ficam de fora
 export const pickPublic = (list) => { const l = list.filter((i) => !i.adm); return l[Math.floor(Math.random() * l.length)].id; };
+
+// parede de gelo e granada (o servidor online usa os mesmos valores)
+export const ICE = { w: 2.8, h: 2.3, t: 0.3, hp: 650, life: 28, grow: 0.32, reach: 2.3, max: 3, cd: 0.9 };
+export const NADE = { G: 17, FUSE: 2.5, RADIUS: 11, MAXDMG: 135 };

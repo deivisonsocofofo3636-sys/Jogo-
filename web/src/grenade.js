@@ -5,7 +5,8 @@ import { Audio } from './audio.js';
 import { noise } from './combat.js';
 import { clamp } from './util.js';
 
-export const G = 17, FUSE = 2.5, RADIUS = 11, MAXDMG = 135;
+import { NADE } from './config.js';
+export const { G, FUSE, RADIUS, MAXDMG } = NADE;
 let geo = null;
 function nadeGeo() {
   if (!geo) geo = merge([sph(0.11, '#566b3a', 0, 0, 0, 1, 1.15, 1), cyl(0.08, 0.08, 0.035, 10, '#2e3a22'), cyl(0.035, 0.045, 0.05, 8, '#8e949c', 0, 0.14, 0), box(0.02, 0.1, 0.05, '#c9ced4', 0.08, 0.12, 0, 0, 0, -0.5), box(0.05, 0.035, 0.02, '#ff9a2e', 0, 0.05, -0.11)]);

@@ -42,7 +42,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
   // espalhamento: parado/agachado melhora, correndo piora
   let spread = d.spread * aimMul; if (att.sight) spread *= 0.78; if (a.prone) spread *= 0.5; else if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5; if (a.ab && a.ab.spread) spread *= a.ab.spread;
   a.char.muzzleWorld(_mz); if (a.state !== 'ground') _mz.set(a.pos.x, a.eyeY, a.pos.z);
-  let hitMsg = null;
+  let hitMsg = null; const ends = match.onShot && a.isPlayer ? [] : null;
   for (let p = 0; p < d.pellets; p++) {
     _d.set(dirx + (Math.random() - 0.5) * 2 * spread, diry + (Math.random() - 0.5) * 2 * spread, dirz + (Math.random() - 0.5) * 2 * spread).normalize();
     // ajuda de mira (jogador, toque): puxa levemente para o inimigo mais próximo do centro
@@ -50,7 +50,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
     const tw = match.world.col.raycast(ox, oy, oz, _d.x, _d.y, _d.z, d.range), wall = match.world.col.hitDyn && match.world.col.hitDyn.wall;
     const h = rayActors(match, a, ox, oy, oz, _d.x, _d.y, _d.z, Math.min(tw, d.range));
     const t = h.actor ? h.t : tw;
-    _end.set(ox + _d.x * t, oy + _d.y * t, oz + _d.z * t);
+    _end.set(ox + _d.x * t, oy + _d.y * t, oz + _d.z * t); if (ends && ends.length < 4) ends.push([+_end.x.toFixed(1), +_end.y.toFixed(1), +_end.z.toFixed(1)]);
     if (p < 3 || d.pellets === 1) match.fx.tracer(_mz, _end);
     if (h.actor) {
       const fall = d.pellets > 1 ? Math.max(0.15, 1 - t / d.range) : 1 - 0.3 * Math.min(1, t / d.range);
@@ -65,6 +65,7 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x * 0.5, 0.8, -_d.z * 0.5, onGround ? 'dirt' : 'metal');
     }
   }
+  if (ends) match.onShot(w, ends, ox, oy, oz);
   if (!silent) match.fx.muzzle(_mz, d.pellets > 1 || d.rank >= 4);
   if (match.camera && _mz.distanceToSquared(match.camera.position) < 900) { const l = Math.hypot(dirx, dirz) || 1; match.fx.casing(_mz.x - dirx * 0.45, _mz.y - diry * 0.45 + 0.03, _mz.z - dirz * 0.45, -dirz / l, dirx / l); }
   if (a.isPlayer) {

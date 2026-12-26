@@ -16,7 +16,7 @@ import * as E from './economy.js';
 import * as EVN from './events.js';
 import { unclaimedMail } from './economy.js';
 
-const ALL = ['boot', 'menu', 'custom', 'shop', 'vault', 'profile', 'pass', 'events', 'gifts', 'settings', 'loading', 'game', 'result'];
+const ALL = ['boot', 'menu', 'custom', 'shop', 'vault', 'profile', 'pass', 'events', 'gifts', 'online', 'settings', 'loading', 'game', 'result'];
 
 export class UI {
   constructor(app) {
@@ -69,7 +69,8 @@ export class UI {
     if (name === 'events') { ms.frameFor('menu'); ms.showBack(false); ms.setLook(this.lookNow()); if (o.tab) this.tab.ev = o.tab; this.renderEvents(); this.coins(); }
     if (name === 'gifts') { ms.frameFor('menu'); ms.showBack(false); ms.setLook(this.lookNow()); this.tab.gifts = o.tab || 'login'; this.renderGifts(); this.coins(); }
     if (name === 'settings') this.renderSettings();
-    if (['menu', 'custom', 'shop', 'settings', 'profile', 'vault', 'pass', 'events', 'gifts'].includes(name)) this.app.setMode('menu');
+    if (name === 'online') { ms.frameFor('menu'); ms.showBack(false); ms.setLook(this.lookNow()); this.app.online.enter(); }
+    if (['menu', 'custom', 'shop', 'settings', 'profile', 'vault', 'pass', 'events', 'gifts', 'online'].includes(name)) this.app.setMode('menu');
   }
 
   coins() {
@@ -111,7 +112,7 @@ export class UI {
     document.addEventListener('click', (e) => {
       const g = e.target.closest('[data-go]'); if (g) { Audio.unlock(); Audio.play('click'); this.go(g.dataset.go, { tab: g.dataset.tab }); return; }
       const mp = e.target.closest('[data-mode]'); if (mp) { Audio.unlock(); Audio.play('click'); const i = MODE_LIST.indexOf(SAVE.mode), n = MODE_LIST.length; SAVE.mode = MODE_LIST[(i + +mp.dataset.mode + n * 2) % n]; save(); this.modeUI(); return; }
-      if (e.target.closest('[data-back]')) { Audio.play('back'); if (this.settingsOver) this.closeSettingsOver(); else this.back(); }
+      if (e.target.closest('[data-back]')) { Audio.play('back'); if (this.settingsOver) this.closeSettingsOver(); else { if (this.cur === 'online') this.app.online.leaveScreen(); this.back(); } }
     });
     $('sizes').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; Audio.unlock(); Audio.play('click'); SAVE.matchSize = +b.dataset.n; save(); this.sizesUI();
@@ -131,7 +132,7 @@ export class UI {
     $('tabs-gifts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Audio.play('click'); this.tab.gifts = b.dataset.tab; this.renderGifts(); });
     $('rp-ok').addEventListener('click', () => { Audio.play('click'); $('rewardpop').classList.remove('show'); });
     $('btn-buy').addEventListener('click', () => this.buyOrEquip());
-    $('r-again').addEventListener('click', () => { Audio.play('click'); this.app.startMatch(); });
+    $('r-again').addEventListener('click', () => { Audio.play('click'); if (this.app.match && this.app.match.online) this.app.backToLobby(); else this.app.startMatch(); });
     $('r-menu').addEventListener('click', () => { Audio.play('click'); this.app.toMenu(); });
     // arrastar para girar o personagem
     let drag = null; const area = (e) => this.cur === 'custom' || this.cur === 'shop' || this.cur === 'menu';

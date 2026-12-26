@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { Audio } from './audio.js';
 import { clamp } from './util.js';
 
-export const ICE = { w: 2.8, h: 2.3, t: 0.3, hp: 650, life: 28, grow: 0.32, reach: 2.3, max: 3, cd: 0.9 };
+import { ICE } from './config.js';
+export { ICE };
 
 let shared = null;
 function crackTexture(n) {

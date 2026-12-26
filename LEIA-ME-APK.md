@@ -1,6 +1,6 @@
 # Última Zona — projeto Android (APK)
 
-App Android simples (WebView) com o jogo **embutido e offline**: tela cheia, paisagem, botão Voltar integrado (fecha painéis, pausa, volta de tela), pausa automática ao sair do app, tela sempre ligada. Não pede nenhuma permissão e não usa internet.
+App Android simples (WebView) com o jogo **embutido e offline**: tela cheia, paisagem, botão Voltar integrado (fecha painéis, pausa, volta de tela), pausa automática ao sair do app, tela sempre ligada. Os modos offline não usam internet. A permissão de internet existe só para o modo **ONLINE** (servidor na branch `ultima-zona-servidor`).
 
 ## Gerar o APK sem instalar nada (GitHub Actions)
 1. Crie uma conta em github.com e um repositório **privado** (ex.: `ultima-zona`).

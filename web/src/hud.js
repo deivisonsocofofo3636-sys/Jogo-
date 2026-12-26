@@ -15,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 export class Hud {
   constructor() {
     this.root = $('hud'); this.el = {}; this.mode = 'plane'; this.match = null; this.overlay = null; this.miniT = 0; this.bannerT = 0; this.fpsAcc = 0; this.fpsN = 0; this.mapOpen = false; this.gap = 6; this._gapSet = -1; this._rl = -2;
-    for (const id of ['mini', 'zoneinfo', 'zonetxt', 'alive', 'kills', 'feed', 'banner', 'hpfill', 'arfill', 'arbar', 'hptxt', 'enfill', 'slot0', 'slot1', 'c-bandage', 'c-medkit', 'c-energy', 'c-grenade', 'btn-ice', 'ice-n', 'armor', 'prompt', 'cross', 'rld', 'dnum', 'hitm', 'dmg', 'zonev', 'scopev', 'dmgdir', 'kmh', 'alt', 'spd', 'mkd', 'fps', 'bigmap', 'bag-body', 'pl-sub', 'ov-map', 'ov-bag', 'ov-pause', 'map-help', 'alive-l', 'kills-l', 'pill-a', 'pill-b', 'pill-c', 'pc-v', 'pc-l', 'trainbox', 'trainstat', 'compass', 'emotes']) this.el[id] = $(id);
+    for (const id of ['mini', 'zoneinfo', 'zonetxt', 'alive', 'kills', 'feed', 'banner', 'hpfill', 'arfill', 'arbar', 'hptxt', 'enfill', 'slot0', 'slot1', 'c-bandage', 'c-medkit', 'c-energy', 'c-grenade', 'btn-ice', 'ice-n', 'armor', 'prompt', 'cross', 'rld', 'dnum', 'hitm', 'dmg', 'zonev', 'scopev', 'dmgdir', 'kmh', 'alt', 'spd', 'mkd', 'fps', 'bigmap', 'bag-body', 'pl-sub', 'ov-map', 'ov-bag', 'ov-pause', 'ov-chat', 'map-help', 'alive-l', 'kills-l', 'pill-a', 'pill-b', 'pill-c', 'pc-v', 'pc-l', 'trainbox', 'trainstat', 'compass', 'emotes']) this.el[id] = $(id);
     this.cctx = this.el.compass.getContext('2d'); this.compT = 0; this._pl = {};
     this.mctx = this.el.mini.getContext('2d'); this.bctx = this.el.bigmap.getContext('2d');
     const bm = this.el.bigmap;
@@ -65,7 +65,7 @@ export class Hud {
     Audio.play('click');
   }
   closeOverlays(silent) {
-    for (const n of ['map', 'bag', 'pause']) this.el['ov-' + n].classList.remove('show');
+    for (const n of ['map', 'bag', 'pause', 'chat']) this.el['ov-' + n].classList.remove('show');
     const was = this.overlay; this.overlay = null; this.mapOpen = false;
     if (was && !silent) { Input.reset(); Input.enabled = !!this.match && !this.match.over; if (was === 'pause' && this.match) this.match.paused = false; }
   }
@@ -148,6 +148,7 @@ export class Hud {
   bagAction(act, i) {
     const m = this.match, p = m.player; Audio.play('click');
     if (act === 'equip') p.switchTo(+i);
+    else if (act === 'drop' && m.dropSlot) m.dropSlot(+i);
     else if (act === 'drop') { const w = p.weapons[+i]; if (w) { dropWeapon(m.loot, w, p.pos.x + Math.sin(p.yaw) * -1.2, p.pos.z + Math.cos(p.yaw) * -1.2, p.pos.y); p.weapons[+i] = null; if (p.cur === +i) p.cur = p.weapons[1 - +i] ? 1 - +i : 0; p.syncVisual(); } }
     else if (act === 'use' && i === 'grenade') { this.closeOverlays(); m.pc.throwGrenade(); return; }
     else if (act === 'use' && i === 'ice') { this.closeOverlays(); m.pc.buildIce(); return; }
