@@ -56,6 +56,10 @@ export class NetClient {
       let ws; try { ws = new WebSocket(this.url); } catch (e) { const err = new Error('Endereço inválido.'); err.fatal = true; return reject(err); }
       ws.binaryType = 'arraybuffer'; let ready = false;
       const timer = setTimeout(() => ws.close(), 40000);
+      // algumas prévias online proíbem conexões externas: avisa na hora em vez de ficar tentando
+      const deny = (e) => { if (!String(e.blockedURI).startsWith('ws')) return; const err = new Error('Esta prévia não deixa o jogo se conectar. Para jogar online, use o APK ou o arquivo HTML.'); err.fatal = true; clearTimeout(timer); reject(err); ws.close(); };
+      const doc = typeof document !== 'undefined' ? document : null; if (doc) doc.addEventListener('securitypolicyviolation', deny);
+      const unwatch = () => { if (doc) doc.removeEventListener('securitypolicyviolation', deny); };
       ws.onmessage = (ev) => {
         if (gen !== this.gen) return ws.close();
         if (typeof ev.data !== 'string') { const s = decodeSnap(ev.data); if (s) this.emit('snap', s); return; }
@@ -63,12 +67,12 @@ export class NetClient {
         if (!ready) {
           if (m.t !== 'hello') return; clearTimeout(timer);
           if (m.v !== PROTO) { const err = new Error('O jogo e o servidor estão em versões diferentes. Atualize os dois.'); err.fatal = true; reject(err); return ws.close(); }
-          ready = true; this.ws = ws; return resolve();
+          ready = true; this.ws = ws; unwatch(); return resolve();
         }
         this.receive(m);
       };
       ws.onclose = () => {
-        clearTimeout(timer); if (!ready) return reject(new Error('sem conexão'));
+        clearTimeout(timer); unwatch(); if (!ready) return reject(new Error('sem conexão'));
         if (this.ws !== ws) return; this.ws = null; this.room = null;
         for (const p of this.pending.values()) p.reject(new Error('A conexão caiu.')); this.pending.clear();
         this.setState('off'); this.emit('room', null); this.emit('lost');
