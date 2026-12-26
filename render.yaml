@@ -1,0 +1,14 @@
+# Configuração do Render (Blueprint): servidor do modo online da Última Zona.
+services:
+  - type: web
+    name: ultima-zona-servidor
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false # cole aqui o endereço do banco (Neon)
+      - key: NODE_VERSION
+        value: "22"
