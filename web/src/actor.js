@@ -86,7 +86,8 @@ export class Actor {
 
   // Retorna dano efetivamente aplicado. src = ator atacante ou null (zona/queda)
   hurt(match, dmg, src, head, weaponName, trueDmg = false) {
-    if (!this.alive) return 0;
+    if (!this.alive || this.morph) return 0; // durante a transformação o jogador não leva dano
+    if (this.dragon) { dmg *= trueDmg ? 0.3 : 0.12; trueDmg = true; head = false; } // couro do dragão
     if (this.isDummy) { this.hp = 100; this.flash = 0.15; match.onDamage(this, src, dmg, head); if (match.logic && match.logic.dummyHit) match.logic.dummyHit(this, dmg, head, src); return dmg; }
     if (!trueDmg) {
       if (this.ab.armor) dmg *= this.ab.armor;

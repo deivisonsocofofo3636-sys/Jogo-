@@ -301,6 +301,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 #hud .vbtns{inset:0}
 #hud :is(#dmg,#zonev,#scopev,#dmgdir,#cross,#fps,#feed,#zoneinfo,#armor,#touch),#hud :is(#dmg,#zonev,#scopev,#dmgdir,#cross,#fps,#feed,#zoneinfo,#armor) *{pointer-events:none!important}
 #hud #joyBase,#hud #joyBase *{pointer-events:none!important}
+/* avisos e mira não podem roubar o toque dos botões nem do giro da câmera */
+#hud :is(#banner,#bossbar,#dcross),#hud :is(#banner,#bossbar) *{pointer-events:none!important}
 .bi .grow b{white-space:normal}.bi .btn{flex:none}
 
 /* desempenho em celulares simples: sem blur de fundo sobre o canvas 3D animado (só no menu de pausa e confirmações) */
@@ -1031,9 +1033,24 @@ html.online #net-log.net-only{display:flex!important}
 #bossbar{position:absolute;left:50%;transform:translateX(-50%);top:calc(92px + var(--safe-t));width:min(360px,42vw);display:none;text-align:center;pointer-events:none!important}
 #bossbar.on{display:block}
 #bossbar b{display:block;font-size:11px;font-weight:900;letter-spacing:.14em;text-shadow:0 1px 4px #000}
-#bossbar em{font-style:normal;color:#f0b6ff}
+#bossbar em{font-style:normal;color:#ffc46b}
 #bossbar div{height:9px;margin-top:3px;background:rgba(10,14,20,.75);border:1px solid rgba(255,255,255,.3);border-radius:6px;overflow:hidden}
-#bossbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#8d2bd6,#ff4f8b);transition:width .15s}
-#bossbar small{display:block;font-size:9px;color:#ffd9a0;text-shadow:0 1px 3px #000;margin-top:2px}
+#bossbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c3261b,#ffb02e);transition:width .15s}
 #hud[data-boss] #banner{top:36vh}
 #hud.m-dead #bossbar{display:none}
+/* jogando como dragão: saem os controles do personagem e entram os do monstro */
+.dbtns,#dcross{display:none}
+#hud[data-dragon] .btns.dbtns{display:block}
+#hud[data-dragon] .btns:not(.dbtns),#hud[data-dragon] #slots,#hud[data-dragon] #armor,#hud[data-dragon] #cross,#hud[data-dragon] #prompt,#hud[data-dragon] #emotes,#hud[data-dragon] #vitals .en,#hud[data-dragon] #vitals .ar,#hud[data-dragon] .mini-btns [data-act=bag],#hud[data-dragon] .mini-btns [data-act=emote]{display:none!important}
+#hud[data-dragon] #dcross{display:block;position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid rgba(255,190,90,.9);border-radius:50%;box-shadow:0 0 6px #000;pointer-events:none}
+#hud[data-cine] .btns,#hud[data-cine] #vitals,#hud[data-cine] #dcross,#hud[data-cine] .mini-btns{visibility:hidden!important}
+html.kbm #hud .btns.dbtns{display:none!important}
+.tb i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.62) calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
+.dbtns .tb{font-weight:900;font-size:11px;letter-spacing:.08em;text-shadow:0 1px 3px #000}
+.dbtns .tb span{position:relative;pointer-events:none}
+.tb.d-fire{right:calc(var(--safe-r) + 3vw);bottom:calc(8vh + var(--safe-b));width:23vh;height:23vh;font-size:15px;border-color:rgba(255,150,40,.95);background:radial-gradient(circle,rgba(255,190,60,.55),rgba(200,40,10,.4))}
+.tb.d-fire.hot{filter:grayscale(.8)}
+.tb.d-bite{right:calc(var(--safe-r) + 3vw + 1vh);bottom:calc(34vh + var(--safe-b));width:15vh;height:15vh;border-color:rgba(255,90,90,.9);background:rgba(150,20,30,.4)}
+.tb.d-tail{right:calc(var(--safe-r) + 3vw + 26vh);bottom:calc(8vh + var(--safe-b));width:15vh;height:15vh;border-color:rgba(90,220,170,.9);background:rgba(20,110,90,.4)}
+.tb.d-roar{right:calc(var(--safe-r) + 3vw + 20vh);bottom:calc(27vh + var(--safe-b));width:14vh;height:14vh;border-color:rgba(200,120,255,.9);background:rgba(90,30,140,.4)}
+.tb.d-fly{right:calc(var(--safe-r) + 3vw + 1vh);bottom:calc(50vh + var(--safe-b));width:13vh;height:13vh;border-color:rgba(140,200,255,.9);background:rgba(30,80,150,.4)}

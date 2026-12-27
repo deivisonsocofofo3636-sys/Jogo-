@@ -18,7 +18,7 @@ export const Input = {
   noLock: false, // o navegador não conseguiu travar o ponteiro: o mouse gira a câmera sem travar
   mx: 0, my: 0,
   lookDX: 0, lookDY: 0, wheelDir: 0,
-  held: { fire: false, sprint: false, handbrake: false, scope: false },
+  held: { fire: false, sprint: false, handbrake: false, scope: false, dFire: false, dFly: false },
   _p: {},
   keys: {},
   joyId: null, lookId: null, btnIds: new Map(),
@@ -38,7 +38,7 @@ export const Input = {
   clearPressed() { this._p = {}; },
   consumeLook() { const r = { x: this.lookDX, y: this.lookDY }; this.lookDX = this.lookDY = 0; return r; },
   takeWheel() { const w = this.wheelDir; this.wheelDir = 0; return w; },
-  reset() { this.mx = this.my = 0; this.lookDX = this.lookDY = 0; this.wheelDir = 0; this._mb = 0; this.kbSprint = false; this.held = { fire: false, sprint: false, handbrake: false, scope: false }; this._p = {}; this.keys = {}; this.joyId = this.lookId = null; this.btnIds.clear(); this.runLock = this.lockArm = false; this.lockUI(); this.joyUI(false); },
+  reset() { this.mx = this.my = 0; this.lookDX = this.lookDY = 0; this.wheelDir = 0; this._mb = 0; this.kbSprint = false; this.held = { fire: false, sprint: false, handbrake: false, scope: false, dFire: false, dFly: false }; this._p = {}; this.keys = {}; this.joyId = this.lookId = null; this.btnIds.clear(); this.runLock = this.lockArm = false; this.lockUI(); this.joyUI(false); },
 
   setRunLock(on) {
     this.lockArm = false;
@@ -130,7 +130,7 @@ export const Input = {
       try { btn.setPointerCapture(e.pointerId); } catch (x) { /* ok */ }
       btn.classList.add('on');
       if (this.runLock && (a === 'crouch' || a === 'prone' || a === 'scope' || a === 'sprint')) this.setRunLock(false);
-      if (a === 'fire' || a === 'handbrake') this.held[a] = true;
+      if (a === 'fire' || a === 'handbrake' || a === 'dFire' || a === 'dFly') { this.held[a] = true; if (a === 'dFly') this.press(a); }
       else if (a === 'scope') { this.held.scope = !this.held.scope; btn.classList.toggle('active', this.held.scope); }
       else if (a === 'sprint') { this.held.sprint = !this.held.sprint; btn.classList.toggle('active', this.held.sprint); }
       else this.press(a);
@@ -165,14 +165,14 @@ export const Input = {
     }
     if (e.pointerId === this.lookId) { this.lookDX += e.clientX - this.lx; this.lookDY += e.clientY - this.ly; this.lx = e.clientX; this.ly = e.clientY; e.preventDefault(); return; }
     const b = this.btnIds.get(e.pointerId);
-    if (b && b.act === 'fire') { this.lookDX += e.clientX - b.lx; this.lookDY += e.clientY - b.ly; b.lx = e.clientX; b.ly = e.clientY; e.preventDefault(); }
+    if (b && (b.act === 'fire' || b.act === 'dFire' || b.act === 'dFly')) { this.lookDX += e.clientX - b.lx; this.lookDY += e.clientY - b.ly; b.lx = e.clientX; b.ly = e.clientY; e.preventDefault(); }
   },
 
   up(e) {
     if (e.pointerId === this.joyId) { const lock = this.lockArm && e.type !== 'pointercancel'; this.joyId = null; this.mx = this.my = 0; this.joyUI(false); this.setRunLock(lock); if (this.kbm) this.recompute(); }
     if (e.pointerId === this.lookId) this.lookId = null;
     const b = this.btnIds.get(e.pointerId);
-    if (b) { this.btnIds.delete(e.pointerId); if (b.act === 'fire' || b.act === 'handbrake') this.held[b.act] = [...this.btnIds.values()].some((x) => x.act === b.act); b.el.classList.remove('on'); } // há dois botões de tiro
+    if (b) { this.btnIds.delete(e.pointerId); if (b.act === 'fire' || b.act === 'handbrake' || b.act === 'dFire' || b.act === 'dFly') this.held[b.act] = [...this.btnIds.values()].some((x) => x.act === b.act); b.el.classList.remove('on'); } // há dois botões de tiro
     if (e.pointerType === 'mouse') this.mouseButtons(e.buttons);
   },
 

@@ -61,7 +61,6 @@ export class Grenades {
         else if (g.vy === 0) { const f = Math.max(0, 1 - 4 * dt); g.vx *= f; g.vz *= f; }
         g.mesh.rotation.x += g.spin * dt; g.mesh.rotation.z += g.spin * 0.6 * dt;
       }
-      const B = this.m.boss; if (B && B.alive && !g.bounced && B.distTo(g.x, g.y, g.z) < 0.3) { g.bounced = true; g.vx *= -0.15; g.vz *= -0.15; if (g.vy > 0) g.vy = 0; } // bate no monstro e cai aos pés dele
       g.mesh.position.set(g.x, g.y, g.z);
       if (g.t >= FUSE) { this.explode(g); this.release(g); this.list.splice(i, 1); }
     }
@@ -75,7 +74,6 @@ export class Grenades {
     const dp = Math.hypot(g.x - P.pos.x, g.z - P.pos.z); Audio.playAt('boom', dp * 0.5);
     noise(m, g.x, g.z, 170, g.by); if (m.ice) m.ice.explode(g.x, g.y, g.z, RADIUS, MAXDMG);
     if (m.pc) m.pc.shake = Math.max(m.pc.shake || 0, clamp(1 - dp / 45, 0, 1));
-    if (m.boss) m.boss.blast(g.x, g.y, g.z, RADIUS, MAXDMG, g.by);
     for (const a of m.actors) {
       if (!a.alive || a.state === 'plane') continue;
       if (g.by && a !== g.by && a.team === g.by.team) continue;

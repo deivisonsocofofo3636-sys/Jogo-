@@ -35,6 +35,7 @@ export class PlayerController {
   update(dt) {
     const m = this.m, p = m.player; Input.vehicleMode = p.state === 'vehicle'; this.wheel = Input.takeWheel();
     if (!p.alive) { this.deadSpin += dt; const sp = m.spectate; if (sp && sp.alive) { const d = Math.atan2(Math.sin(sp.yaw - this.camYaw), Math.cos(sp.yaw - this.camYaw)); this.camYaw += d * Math.min(1, dt * 1.5); this.camPitch += (-0.2 - this.camPitch) * Math.min(1, dt * 2); } else this.camYaw += dt * 0.25; Input.consumeLook(); return; }
+    if (p.morph || p.dragon) { Input.vehicleMode = false; this.onTarget = false; this.prompt = null; Input.setRunLock(Input.runLock && !p.morph); Audio.wind(0); m.dragon.control(dt); return; }
     this.look(dt); if (p.state !== 'ground') { this.onTarget = false; Input.setRunLock(false); }
     if (p.state === 'plane') this.planeCtl(dt); else if (p.state === 'fall' || p.state === 'chute') this.airCtl(dt);
     else if (p.state === 'ground') this.groundCtl(dt); else if (p.state === 'vehicle') this.vehCtl(dt);
@@ -68,7 +69,7 @@ export class PlayerController {
     const cp = Math.cos(this.camPitch); _a.set(-Math.sin(this.camYaw) * cp, Math.sin(this.camPitch), -Math.cos(this.camYaw) * cp);
     const sk = (this.camDist || 3) * 0.85, ox = cam.position.x + _a.x * sk, oy = cam.position.y + _a.y * sk, oz = cam.position.z + _a.z * sk;
     const tw = m.world.col.raycast(ox, oy, oz, _a.x, _a.y, _a.z, wd.range);
-    this.onTarget = !!rayActors(m, p, ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)).actor || !!(m.boss && m.boss.rayHit(ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)));
+    this.onTarget = !!rayActors(m, p, ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)).actor;
   }
 
   groundCtl(dt) {
@@ -170,6 +171,7 @@ export class PlayerController {
   }
 
   updateCamera(dt) {
+    const dg = this.m.dragon; if (dg && dg.ownsCamera) { dg.camera(dt, this); return; }
     const m = this.m, p = m.player, cam = m.camera, W = m.world; let fovT = 68;
     cam.rotation.order = 'YXZ';
     if (p.state === 'plane') {

@@ -20,8 +20,8 @@ export function rayActors(match, shooter, ox, oy, oz, dx, dy, dz, max) {
     if (shooter && a.team === shooter.team) continue; // sem fogo amigo: o tiro atravessa aliados
     const ay = a.state === 'fall' ? a.pos.y - 0.3 : a.pos.y;
     const hh = a.state === 'fall' ? 0.6 : a.height, headY = a.state === 'fall' ? ay + 0.5 : ay + a.headY;
-    const tb = rayCyl(ox, oy, oz, dx, dy, dz, a.pos.x, a.pos.z, 0.34, ay, ay + hh - 0.22);
-    const th = raySphere(ox, oy, oz, dx, dy, dz, a.pos.x, headY, a.pos.z, 0.2);
+    const tb = rayCyl(ox, oy, oz, dx, dy, dz, a.pos.x, a.pos.z, a.dragon ? 5.5 : 0.34, ay, ay + (a.dragon ? 16 : hh - 0.22)); // o dragão é um alvo enorme
+    const th = a.dragon ? Infinity : raySphere(ox, oy, oz, dx, dy, dz, a.pos.x, headY, a.pos.z, 0.2);
     if (th < best.t) best = { t: th, actor: a, head: true }; else if (tb < best.t) best = { t: tb, actor: a, head: false };
   }
   return best;
@@ -49,16 +49,10 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
     if (a.isPlayer && match.aimAssist) match.assistDir(a, ox, oy, oz, _d);
     const tw = match.world.col.raycast(ox, oy, oz, _d.x, _d.y, _d.z, d.range), wall = match.world.col.hitDyn && match.world.col.hitDyn.wall;
     const h = rayActors(match, a, ox, oy, oz, _d.x, _d.y, _d.z, Math.min(tw, d.range));
-    const bh = match.boss ? match.boss.rayHit(ox, oy, oz, _d.x, _d.y, _d.z, h.actor ? h.t : Math.min(tw, d.range)) : null;
-    const t = bh ? bh.t : h.actor ? h.t : tw;
+    const t = h.actor ? h.t : tw;
     _end.set(ox + _d.x * t, oy + _d.y * t, oz + _d.z * t); if (ends && ends.length < 4) ends.push([+_end.x.toFixed(1), +_end.y.toFixed(1), +_end.z.toFixed(1)]);
     if (p < 3 || d.pellets === 1) match.fx.tracer(_mz, _end);
-    if (bh) {
-      const fall = d.pellets > 1 ? Math.max(0.15, 1 - t / d.range) : 1 - 0.3 * Math.min(1, t / d.range), weak = bh.mul > 1;
-      match.fx.impact(_end.x, _end.y, _end.z, -_d.x * 0.5, 0.5, -_d.z * 0.5, weak ? 'metal' : 'dirt');
-      const done = match.boss.damage(d.dmg * fall * bh.mul, a);
-      if (done) hitMsg = hitMsg ? { head: hitMsg.head || weak, kill: hitMsg.kill || !match.boss.alive, dmg: hitMsg.dmg + done } : { head: weak, kill: !match.boss.alive, dmg: done };
-    } else if (h.actor) {
+    if (h.actor) {
       const fall = d.pellets > 1 ? Math.max(0.15, 1 - t / d.range) : 1 - 0.3 * Math.min(1, t / d.range);
       const dmg = d.dmg * fall * (h.head ? 2.0 : 1) * (silent ? 0.92 : 1);
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x, 0.3, -_d.z, 'blood');

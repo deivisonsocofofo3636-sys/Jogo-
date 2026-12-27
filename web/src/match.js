@@ -19,7 +19,7 @@ import { recordMatch, checkAch } from './progress.js';
 import { abilityFor } from './economy.js';
 import { makeLogic } from './modes.js';
 import { Crates } from './crates.js';
-import { Boss } from './boss.js';
+import { DragonMode } from './dragonmode.js';
 import { mulberry32, TAU, clamp } from './util.js';
 
 const _v = new THREE.Vector3();
@@ -74,7 +74,7 @@ export class Match {
     this.grenades = new Grenades(this); this.pc = new PlayerController(this); this.ice = new IceWalls(this); this.blobs = new Blobs(this.scene);
     for (const a of this.actors) if (!a.isDummy && !a.isZombie) a.addItem('ice', a.isPlayer ? 2 : Math.random() < 0.45 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0);
     this.world.labels.visible = !!drop;
-    this.boss = new Boss(this);
+    this.dragon = new DragonMode(this);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
     this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(this.logic.weather() || rollWeather(), this.sky); this.wx = this.weather.kind;
     this.sky.setTime(this.logic.skyTime(0));
@@ -209,6 +209,7 @@ export class Match {
     }
     ch.update(dt, { mode, speed: a.state === 'ground' ? a.speed : 0, crouch: a.crouch, pitch: a.pitch, recoil: a.recoil, healing: a.useT > 0 && a.useItem !== 'energy', zombie: a.isZombie, emote: a.emote, emoteT: a.emoteT, ...extra });
     if (a.isPlayer || a.state === 'ground') a.root.visible = true;
+    if (a.isPlayer && this.dragon) this.dragon.dressHuman(a);
     // passos
     if (a.state === 'ground' && a.onGround && a.speed > 1.5) { a.stepT -= dt * a.speed * 0.22; if (a.stepT <= 0) { a.stepT = 1; const d = Math.hypot(a.pos.x - this.player.pos.x, a.pos.z - this.player.pos.z); if (a.isPlayer) Audio.play('step'); else if (d < 25) Audio.playAt('step', d * 1.5); this.stepFx(a, d); } }
     // poeira do pouso (uma vez por aterrissagem)
@@ -243,7 +244,7 @@ export class Match {
 
   survival(a, dt) {
     if (a.state !== 'ground' && a.state !== 'vehicle') return;
-    const sprinting = a.speed > 6.8; a.energy = clamp(a.energy + (sprinting ? -11 : a.boost > 0 ? 9 : 4.5) * dt, 0, 100);
+    const sprinting = a.speed > 6.8 && !a.dragon; a.energy = clamp(a.energy + (sprinting ? -11 : a.boost > 0 ? 9 : 4.5) * dt, 0, 100);
     if (a.boost > 0) { a.boost -= dt; a.hp = Math.min(100, a.hp + 1.6 * dt); }
     if (a.ab.regen && a.alive && a.hp < 100 && this.time - a.lastHitT > 6) a.hp = Math.min(100, a.hp + a.ab.regen * dt);
     if (a.energy <= 0 && a.hp > 1) a.hp = Math.max(1, a.hp - 0.2 * dt); // exaustão
@@ -267,7 +268,7 @@ export class Match {
       }
     }
     for (const a of this.actors) { if (!a.alive) continue; updateWeaponTimers(a, dt); this.survival(a, dt); }
-    this.zone.update(dt); this.grenades.update(dt); this.ice.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt); this.boss.update(dt);
+    this.zone.update(dt); this.grenades.update(dt); this.ice.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt); this.dragon.update(dt);
     for (const v of this.vehicles) if (!v.driver) { if (Math.abs(v.speed) > 0.05) v.update(dt, 0, 0, false, this); }
     this.postUpdate(dt);
     if (this.pendingEnd) { this.pendingEnd.t -= dt; if (this.pendingEnd.t <= 0) this.finish(this.pendingEnd.win); }
@@ -291,6 +292,6 @@ export class Match {
     for (const a of this.actors) { if (a.root.parent) a.root.parent.remove(a.root); }
     for (const v of this.vehicles) this.scene.remove(v.mesh);
     if (this.grenades) { this.grenades.clear(); this.scene.remove(this.grenades.warm); } this.ice && this.ice.dispose(); this.blobs && this.blobs.dispose(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
-    this.boss && this.boss.dispose(); this.crates && this.crates.dispose(); this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
+    this.dragon && this.dragon.dispose(); this.crates && this.crates.dispose(); this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
   }
 }
