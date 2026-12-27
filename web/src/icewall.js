@@ -41,6 +41,8 @@ export class IceWalls {
   constructor(match) {
     this.m = match; this.list = []; this.nextId = 1; this.col = match.world.col; this.col.clearDyn();
     this.R = resources(); this.group = new THREE.Group(); match.scene.add(this.group);
+    // amostra escondida: os shaders da parede compilam no carregamento, sem engasgo na primeira vez
+    const warm = new THREE.Group(); warm.visible = false; warm.add(new THREE.Mesh(this.R.body, this.R.mat), new THREE.LineSegments(this.R.edges, this.R.edge), new THREE.Mesh(this.R.plane, this.R.crack[0])); this.group.add(warm);
   }
 
   count(a) { let n = 0; for (const w of this.list) if (w.owner === a) n++; return n; }

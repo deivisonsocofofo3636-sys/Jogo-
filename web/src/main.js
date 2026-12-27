@@ -40,6 +40,7 @@ const app = {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !Input.touch, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: TEST });
     } catch (e) { return this.fatal('Seu navegador não conseguiu iniciar o WebGL. Atualize o Chrome ou ative a aceleração de hardware.'); }
     const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.enabled = true; r.setClearColor(0x0b0d10);
+    r.debug.checkShaderErrors = TEST; // consultar erros trava a GPU a cada shader novo: só nos testes
     this.autoQ = this.detectQuality(); this.Q = QUALITY[this.qualityKey()];
     bar(0.35, 'Montando o cenário do menu...'); await frame();
     initMeta(); this.menu = new MenuScene({ char: SAVE.char, outfit: SAVE.outfit, chute: SAVE.chute, pack: SAVE.pack, wskin: SAVE.wskin });
@@ -72,7 +73,13 @@ const app = {
     if (this.fx) this.fx.density = G.parts || 1;
     Q.detail = G.detail === 'off' ? 0 : G.detail === 'on' ? Math.max(1, B.detail) : B.detail;
     if (this.world) { this.world.setQuality(Q); this.sky.setShadows(Q.shadows); for (const c of this.sky.clouds) c.visible = !!Q.clouds; }
-    this.menu.sky.setShadows(0); this.dyn = 1; this.resize();
+    this.menu.sky.setShadows(0); this.dyn = 1; this.slow = 0; this.shadowTick = 0; if (this.renderer) this.renderer.shadowMap.needsUpdate = true; this.resize();
+  },
+
+  // Qualidade baixa/média: o mapa de sombras é redesenhado quadro sim, quadro não (metade do custo, diferença imperceptível)
+  shadowRate() {
+    const S = this.renderer.shadowMap, half = this.Q.detail < 2;
+    S.autoUpdate = !half; if (half && (this.shadowTick = (this.shadowTick + 1) & 1)) S.needsUpdate = true;
   },
 
   resize() {
@@ -163,7 +170,7 @@ const app = {
       const m = new Match(this, bots, md.id); this.hud.attach(m); m.start(); this.match = m;
       this.ui.loading(0.93, 'Compilando shaders'); await frame();
       this.resize(); m.update(0.016); this.updateFog(1);
-      try { this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); } catch (e) { /* ok */ }
+      await this.warmUp();
       this.ui.loading(1, 'Pronto!'); await sleep(Math.max(250, 1100 - (performance.now() - t0)));
       this.mode = 'game'; this.grace = 6; this.fpsAcc = this.fpsN = 0;
       await this.ui.go('game');
@@ -171,6 +178,13 @@ const app = {
     } catch (err) {
       console.error(err); this.ui.toast('Erro ao iniciar a partida'); this.mode = 'menu'; await this.ui.go('menu');
     } finally { this.starting = false; }
+  },
+
+  // compila os shaders sem travar a tela (quando o aparelho permite) e desenha o primeiro quadro ainda no carregamento
+  async warmUp() {
+    const r = this.renderer;
+    try { await Promise.race([r.compileAsync(this.scene, this.camera), sleep(6000)]); } catch (e) { /* ok */ }
+    try { r.shadowMap.needsUpdate = true; r.render(this.scene, this.camera); } catch (e) { /* ok */ }
   },
 
   // ---------- partida online ----------
@@ -191,7 +205,7 @@ const app = {
     await this.prepareOnline();
     const m = new OnlineMatch(this, msg, net); this.hud.attach(m); m.start(); this.match = m;
     this.resize(); m.postUpdate(0.016); this.updateFog(1);
-    try { this.renderer.compile(this.scene, this.camera); this.renderer.render(this.scene, this.camera); } catch (e) { /* ok */ }
+    await this.warmUp();
     this.mode = 'game'; this.grace = 6; this.fpsAcc = this.fpsN = 0;
     await this.ui.go('game', { noStack: true, quick: true });
     Input.reset(); Input.active = true; Input.enabled = true;
@@ -233,14 +247,18 @@ const app = {
     if (m && m.planeActive && m.player.state === 'plane') { m.plane.mesh.updateMatrixWorld(); this.cabin.position.set(0, 2.3, 0.4); m.plane.mesh.localToWorld(this.cabin.position); this.cabin.intensity = 22; } else this.cabin.intensity = 0;
   },
 
+  // Resolução dinâmica: só mexe se o jogador ligar nas configurações. Por padrão a nitidez nunca muda sozinha.
   adaptive(dt) {
-    this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc < 2.5) return;
+    if ((SAVE.settings.gfx || {}).dynRes !== 'auto') return;
+    this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc < 3) return;
     const fps = this.fpsN / this.fpsAcc; this.fpsAcc = this.fpsN = 0;
-    if (this.grace > 0) { this.grace -= 2.5; return; }
-    const old = this.dyn;
-    if (fps < 40) this.dyn = Math.max(0.55, this.dyn - 0.12); else if (fps > 56 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.06);
+    if (this.grace > 0) { this.grace -= 3; return; }
+    // limites relativos ao teto de FPS escolhido: baixa só com travamento de verdade e volta assim que folgar
+    const cap = SAVE.settings.gfx.fps || 60, old = this.dyn;
+    this.slow = fps < Math.min(30, cap * 0.7) ? (this.slow || 0) + 1 : 0;
+    if (this.slow >= 2) { this.dyn = Math.max(0.7, this.dyn - 0.1); this.slow = 0; }
+    else if (fps > Math.min(42, cap * 0.85) && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.1);
     if (old !== this.dyn) this.resize();
-    if (SAVE.settings.quality === 'auto' && this.dyn <= 0.6 && fps < 28 && this.autoQ !== 'low') { this.autoQ = 'low'; this.applyQuality(); }
   },
 
   loop(t) {
@@ -254,7 +272,7 @@ const app = {
       if (Input.active) this.handleInput();
       m.update(dt); this.cabinLight(); this.updateFog(dt);
       if (!m.paused && !m.over) this.adaptive(dt);
-      if (!m.paused || this.dirty || m.online) { r.render(this.scene, this.camera); this.dirty = false; } // em pausa o último quadro permanece na tela (economiza bateria)
+      if (!m.paused || this.dirty || m.online) { this.shadowRate(); r.render(this.scene, this.camera); this.dirty = false; } // em pausa o último quadro permanece na tela (economiza bateria)
     }
   },
 };

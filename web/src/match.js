@@ -19,6 +19,7 @@ import { recordMatch, checkAch } from './progress.js';
 import { abilityFor } from './economy.js';
 import { makeLogic } from './modes.js';
 import { Crates } from './crates.js';
+import { Boss } from './boss.js';
 import { mulberry32, TAU, clamp } from './util.js';
 
 const _v = new THREE.Vector3();
@@ -73,6 +74,7 @@ export class Match {
     this.grenades = new Grenades(this); this.pc = new PlayerController(this); this.ice = new IceWalls(this); this.blobs = new Blobs(this.scene);
     for (const a of this.actors) if (!a.isDummy && !a.isZombie) a.addItem('ice', a.isPlayer ? 2 : Math.random() < 0.45 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0);
     this.world.labels.visible = !!drop;
+    this.boss = new Boss(this);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
     this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(this.logic.weather() || rollWeather(), this.sky); this.wx = this.weather.kind;
     this.sky.setTime(this.logic.skyTime(0));
@@ -184,7 +186,8 @@ export class Match {
   // ---- visuais ----
   syncActor(a, dt) {
     if (!a.isPlayer && a.state !== 'plane') { // LOD: bots distantes não são desenhados nem animados
-      const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = a.state === 'fall' || a.state === 'chute' ? 600 : 420, far = dx * dx + dz * dz > lim * lim;
+      // além disso o personagem teria 2 ou 3 pixels; o zoom da mira aumenta o alcance
+      const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = (a.state === 'fall' || a.state === 'chute' ? 500 : 260) * Math.max(1, 68 / this.camera.fov), far = dx * dx + dz * dz > lim * lim;
       if (far !== a._far) { a._far = far; a.root.visible = !far; }
       if (far) return;
       const d2 = dx * dx + dz * dz; a.char.setLod(a.char.lo ? d2 > 26 * 26 : d2 > 32 * 32); // modelo leve para bots longe
@@ -219,6 +222,12 @@ export class Match {
     if (th < -0.08 && a.pos.y < 0.2) { this.fx.splash(a.pos.x, -0.05, a.pos.z, 0.8 * big); return; }
     if (a.pos.y - th > 0.3) return; // dentro de construção/sobre piso
     this.fx.dust(a.pos.x, a.pos.y, a.pos.z, th < 4 ? 0xe9d293 : 0xab9a72, big > 1 ? 9 : 2, big > 1 ? 1.5 : 0.85);
+  }
+
+  // veículos têm várias peças (uma chamada de desenho cada): longe da câmera ficam desligados
+  cullVehicles() {
+    const c = this.camera.position, lim = 280 * Math.max(1, 68 / this.camera.fov), l2 = lim * lim;
+    for (const v of this.vehicles) { const dx = v.pos.x - c.x, dz = v.pos.z - c.z; v.mesh.visible = !!v.driver || dx * dx + dz * dz < l2; }
   }
 
   contactShadows() {
@@ -258,7 +267,7 @@ export class Match {
       }
     }
     for (const a of this.actors) { if (!a.alive) continue; updateWeaponTimers(a, dt); this.survival(a, dt); }
-    this.zone.update(dt); this.grenades.update(dt); this.ice.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt);
+    this.zone.update(dt); this.grenades.update(dt); this.ice.update(dt); this.logic.update(dt); this.crates.update(dt); this.airdropTick(dt); this.boss.update(dt);
     for (const v of this.vehicles) if (!v.driver) { if (Math.abs(v.speed) > 0.05) v.update(dt, 0, 0, false, this); }
     this.postUpdate(dt);
     if (this.pendingEnd) { this.pendingEnd.t -= dt; if (this.pendingEnd.t <= 0) this.finish(this.pendingEnd.win); }
@@ -267,9 +276,10 @@ export class Match {
 
   postUpdate(dt) {
     for (const a of this.actors) this.syncActor(a, dt);
-    this.loot.update(dt, this.player.pos.x, this.player.pos.z);
+    this.loot.update(dt, this.player.pos.x, this.player.pos.z, this.camera);
     this.pc.updateCamera(dt);
-    this.world.update(this.camera.position.x, this.camera.position.z, this.sky.night || 0);
+    { const c = this.camera; this.world.update(c.position.x, c.position.z, this.sky.night || 0, this.scene.fog.far, c.position.y, Math.max(1, 68 / c.fov)); }
+    this.cullVehicles();
     this.sky.follow(this.camera.position, this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos, dt);
     this.fx.update(dt); this.weather.update(dt, this.camera.position);
     tickGfx(dt); { const f = this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos; this.world.grass.update(f.x, f.z, f.y); }
@@ -280,7 +290,7 @@ export class Match {
   dispose() {
     for (const a of this.actors) { if (a.root.parent) a.root.parent.remove(a.root); }
     for (const v of this.vehicles) this.scene.remove(v.mesh);
-    this.grenades && this.grenades.clear(); this.ice && this.ice.dispose(); this.blobs && this.blobs.dispose(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
-    this.crates && this.crates.dispose(); this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
+    if (this.grenades) { this.grenades.clear(); this.scene.remove(this.grenades.warm); } this.ice && this.ice.dispose(); this.blobs && this.blobs.dispose(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);
+    this.boss && this.boss.dispose(); this.crates && this.crates.dispose(); this.loot.clear(); this.zone.setVisible(false); this.zone.onPhase = null; this.app.world.labels.visible = false;
   }
 }

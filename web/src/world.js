@@ -13,20 +13,21 @@ import { textures, labelTexture } from './textures.js';
 import { mulberry32, clamp, smoothstep } from './util.js';
 
 const LINKS = [['centro', 'alvorada'], ['centro', 'porto'], ['centro', 'monte'], ['centro', 'torre'], ['centro', 'lago'], ['alvorada', 'cinzas'], ['monte', 'campo'], ['porto', 'campo'], ['porto', 'lago'], ['torre', 'pedreira'], ['cinzas', 'pedreira']];
+const gk = (i, j) => (i + 4096) * 8192 + j + 4096; // chave numérica da grade (não cria texto a cada consulta)
 const nextFrame = () => new Promise((res) => requestAnimationFrame(() => res()));
 
 class RoadHash { // pontos de estrada para teste de proximidade
   constructor() { this.m = new Map(); this.e = new Map(); }
-  addEdge(x, z, half) { const k = Math.floor(x / 12) + ',' + Math.floor(z / 12); (this.e.get(k) || this.e.set(k, []).get(k)).push(x, z, half); }
+  addEdge(x, z, half) { const k = gk(Math.floor(x / 12), Math.floor(z / 12)); (this.e.get(k) || this.e.set(k, []).get(k)).push(x, z, half); }
   on(x, z, pad) { // está em cima de alguma estrada?
     const cx = Math.floor(x / 12), cz = Math.floor(z / 12);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = this.e.get(cx + i + ',' + (cz + j)); if (!a) continue; for (let k = 0; k < a.length; k += 3) if ((a[k] - x) ** 2 + (a[k + 1] - z) ** 2 < (a[k + 2] + pad) ** 2 + 1) return true; }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = this.e.get(gk(cx + i, cz + j)); if (!a) continue; for (let k = 0; k < a.length; k += 3) if ((a[k] - x) ** 2 + (a[k + 1] - z) ** 2 < (a[k + 2] + pad) ** 2 + 1) return true; }
     return false;
   }
-  add(x, z) { const k = Math.floor(x / 24) + ',' + Math.floor(z / 24); (this.m.get(k) || this.m.set(k, []).get(k)).push(x, z); }
+  add(x, z) { const k = gk(Math.floor(x / 24), Math.floor(z / 24)); (this.m.get(k) || this.m.set(k, []).get(k)).push(x, z); }
   near(x, z, d) {
     const cx = Math.floor(x / 24), cz = Math.floor(z / 24);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = this.m.get(cx + i + ',' + (cz + j)); if (!a) continue; for (let k = 0; k < a.length; k += 2) if ((a[k] - x) ** 2 + (a[k + 1] - z) ** 2 < d * d) return true; }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = this.m.get(gk(cx + i, cz + j)); if (!a) continue; for (let k = 0; k < a.length; k += 2) if ((a[k] - x) ** 2 + (a[k + 1] - z) ** 2 < d * d) return true; }
     return false;
   }
 }
@@ -45,12 +46,13 @@ export class World {
     const lm = (map) => new THREE.MeshLambertMaterial({ vertexColors: true, map }), facMats = T.facades.map(lm), plMat = lm(T.plain), tileMat = lm(T.roofTile), metalMat = lm(T.roofMetal);
     // interiores sem cálculo de luz (cor já sombreada na geometria): muito mais leve em celular simples
     this.intMat = new THREE.MeshBasicMaterial({ vertexColors: true }); this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-    this.buildings = []; this.shells = []; this.lots = []; this.noGrass = []; this.streets = [];
+    this.buildings = []; this.shells = []; this.town = []; this.lots = []; this.noGrass = []; this.streets = [];
+    const keep = (mesh) => { this.group.add(mesh); const b = mesh.geometry.boundingSphere, c = b.center.clone().multiply(mesh.scale).add(mesh.position); this.town.push({ mesh, x: c.x, z: c.z, r: b.radius * mesh.scale.x }); }; // some junto quando fica toda dentro da neblina
     for (const st of this.settlements) {
-      st.Fs.forEach((L, i) => { if (L.n) this.group.add(L.mesh(facMats[i])); });
-      if (st.R.n) this.group.add(st.R.mesh(tileMat)); if (st.M.n) this.group.add(st.M.mesh(metalMat)); this.group.add(st.P.mesh(plMat));
+      st.Fs.forEach((L, i) => { if (L.n) keep(L.mesh(facMats[i])); });
+      if (st.R.n) keep(st.R.mesh(tileMat)); if (st.M.n) keep(st.M.mesh(metalMat)); keep(st.P.mesh(plMat));
       if (st.shell.n) { const mesh = st.shell.mesh(this.intMat, false, true); this.group.add(mesh); this.shells.push({ mesh, x: st.def.x, z: st.def.z, r: st.def.r }); }
-      if (st.glow.n) this.group.add(st.glow.mesh(this.glowMat, false, true));
+      if (st.glow.n) { const g = st.glow.mesh(this.glowMat, false, true); this.group.add(g); this.town.push({ mesh: g, x: st.def.x, z: st.def.z, r: st.def.r + 20 }); }
       for (const b of st.buildings) { b.settle = st.def; this.buildings.push(b); }
       this.lots.push(...st.lots); this.noGrass.push(...st.noGrass); this.streets.push(...st.streets);
       st.Fs = st.P = st.R = st.M = st.shell = st.glow = null;
@@ -188,11 +190,14 @@ export class World {
   setQuality(q) { this.lowDetail = !q.detail; this.veg.setDensity(q.trees, q.rocks); this.grass.setLevel(q.detail || 0); GU.uWind.value = q.detail ? 1 : 0; GU.uWave.value = q.detail ? 1 : 0; }
 
   // liga só o que está perto da câmera (móveis, muros, jardins e postes); de noite as casas ficam com luz quente
-  update(x, z, night = 0) {
+  update(x, z, night = 0, far = 1e9, y = 0, zoom = 1) {
     const low = this.lowDetail;
+    this.terrain.lod(x, y, z, (low ? 170 : 240) * zoom);
+    // além do fim da neblina tudo tem a cor do horizonte: não precisa desenhar
+    for (const t of this.town) t.mesh.visible = Math.hypot(x - t.x, z - t.z) - t.r < far;
     cull(this.innerCells, x, z, low ? 30 : 46); cull(this.detailCells, x, z, low ? 90 : 160);
     for (const s of this.shells) s.mesh.visible = Math.hypot(x - s.x, z - s.z) < s.r + (low ? 50 : 120);
-    for (const m of this.veg.meshes) if (m.userData.fixed) { const s = m.boundingSphere; m.visible = Math.hypot(x - s.center.x, z - s.center.z) - s.radius < (low ? 170 : 320); }
+    for (const m of this.veg.meshes) { const s = m.boundingSphere, d = Math.hypot(x - s.center.x, z - s.center.z) - s.radius; m.visible = d < (m.userData.fixed ? (low ? 170 : 320) * zoom : far); }
     this.intMat.color.setRGB(1 - night * 0.22, 1 - night * 0.34, 1 - night * 0.52); this.glowMat.color.setScalar(0.62 + night * 0.38);
   }
 

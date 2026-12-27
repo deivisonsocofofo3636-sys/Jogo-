@@ -27,7 +27,7 @@ class Logic {
   begin() {} // modos sem avião: coloca o jogador no mapa
   update() {}
   onPlayerDeath(killer) {
-    const m = this.m; m.pendingEnd = { t: 3.2, win: false }; m.hud.setMode('dead'); m.pc.killer = killer; m.hud.banner('VOCÊ FOI ELIMINADO', killer ? 'por ' + killer.name : 'pela zona', 3000); Audio.play('lose');
+    const m = this.m; m.pendingEnd = { t: 3.2, win: false }; m.hud.setMode('dead'); m.pc.killer = killer; m.hud.banner('VOCÊ FOI ELIMINADO', killer ? 'por ' + killer.name : m.deathCause || 'pela zona', 3000); Audio.play('lose');
   }
   onKill() { const m = this.m; if (m.aliveCount() <= 1 && m.player.alive && !m.pendingEnd) m.pendingEnd = { t: 2.5, win: true }; }
   hud(m) { return { a: [m.aliveCount(), 'VIVOS'], b: [m.player.kills, 'ABATES'] }; }
@@ -66,7 +66,7 @@ class SquadLogic extends Logic {
     const m = this.m;
     m.hud.setMode('dead'); m.pc.killer = killer; Audio.play('lose');
     const ally = m.actors.find((a) => a.team === 0 && a.alive && !a.isPlayer);
-    if (ally) { m.spectate = ally; m.hud.banner('VOCÊ CAIU', 'Acompanhe seu esquadrão', 3200); } else { m.pendingEnd = { t: 3.2, win: false }; m.hud.banner('SEU ESQUADRÃO CAIU', killer ? 'por ' + killer.name : '', 3000); }
+    if (ally) { m.spectate = ally; m.hud.banner('VOCÊ CAIU', 'Acompanhe seu esquadrão', 3200); } else { m.pendingEnd = { t: 3.2, win: false }; m.hud.banner('SEU ESQUADRÃO CAIU', killer ? 'por ' + killer.name : m.deathCause || '', 3000); }
   }
   onKill(victim) {
     const m = this.m; if (m.pendingEnd) return;

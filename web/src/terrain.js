@@ -42,6 +42,46 @@ function rawHeight(x, z) {
   return h;
 }
 
+// Índices de um bloco de terreno (per x per quadrados). Grupos de 4x4 (ou 2x2) quadrados quase planos (erro de altura <= he e de
+// cor <= ce) viram um só; a borda é costurada com os vizinhos para não abrir frestas.
+function gridIndex(pos, col, per, sizes, he, ce) {
+  const n = per + 1, V = (i, j) => j * n + i, Y = (i, j) => pos[V(i, j) * 3 + 1], size = new Uint8Array(per * per).fill(1);
+  const flat = (i0, j0, q) => {
+    const k = [V(i0, j0), V(i0 + q, j0), V(i0, j0 + q), V(i0 + q, j0 + q)]; let deep = true, errH = 0, errC = 0;
+    for (let v = 0; v <= q; v++) for (let u = 0; u <= q; u++) {
+      const fu = u / q, fv = v / q, h = Y(i0 + u, j0 + v), o = V(i0 + u, j0 + v) * 3;
+      if (h > -1.2) deep = false;
+      // altura do grupo simplificado neste ponto (mesma diagonal da malha)
+      const hc = fu + fv <= 1 ? Y(i0, j0) + (Y(i0 + q, j0) - Y(i0, j0)) * fu + (Y(i0, j0 + q) - Y(i0, j0)) * fv : Y(i0 + q, j0 + q) + (Y(i0, j0 + q) - Y(i0 + q, j0 + q)) * (1 - fu) + (Y(i0 + q, j0) - Y(i0 + q, j0 + q)) * (1 - fv);
+      errH = Math.max(errH, Math.abs(h - hc));
+      for (let c = 0; c < 3; c++) { const cc = (col[k[0] * 3 + c] * (1 - fu) + col[k[1] * 3 + c] * fu) * (1 - fv) + (col[k[2] * 3 + c] * (1 - fu) + col[k[3] * 3 + c] * fu) * fv; errC = Math.max(errC, Math.abs(col[o + c] - cc)); }
+    }
+    return deep ? errH <= Math.max(he, 0.6) : errH <= he && errC <= ce; // no fundo do mar (sob a água) pode simplificar mais
+  };
+  for (const q of sizes) for (let j = 0; j < per; j += q) for (let i = 0; i < per; i += q) {
+    if (size[j * per + i] > 1 || !flat(i, j, q)) continue;
+    for (let v = 0; v < q; v++) for (let u = 0; u < q; u++) size[(j + v) * per + i + u] = q;
+  }
+  const at = (i, j) => (i < 0 || j < 0 || i >= per || j >= per ? 1 : size[j * per + i]); // borda do bloco: sempre completa
+  const out = [], done = new Uint8Array(per * per);
+  for (let j = 0; j < per; j++) for (let i = 0; i < per; i++) {
+    if (done[j * per + i]) continue;
+    const q = size[j * per + i];
+    for (let v = 0; v < q; v++) for (let u = 0; u < q; u++) done[(j + v) * per + i + u] = 1;
+    // contorno do grupo, com os vértices extras que os vizinhos menores usam
+    const ring = [];
+    const side = (vertex, neighbor) => { for (let t = 0; t < q;) { ring.push(vertex(t)); t += Math.min(q - t, neighbor(t)); } };
+    side((t) => V(i, j + t), (t) => at(i - 1, j + t));
+    side((t) => V(i + t, j + q), (t) => at(i + t, j + q));
+    side((t) => V(i + q, j + q - t), (t) => at(i + q, j + q - 1 - t));
+    side((t) => V(i + q - t, j), (t) => at(i + q - 1 - t, j - 1));
+    if (ring.length === 4) { out.push(ring[0], ring[1], ring[3], ring[3], ring[1], ring[2]); continue; }
+    const c = V(i + q / 2, j + q / 2);
+    for (let t = 0; t < ring.length; t++) out.push(c, ring[t], ring[(t + 1) % ring.length]);
+  }
+  return new Uint16Array(out);
+}
+
 export class Terrain {
   constructor() {
     this.N = MAP.seg; this.cell = MAP.size / MAP.seg; this.half = MAP.half;
@@ -81,6 +121,15 @@ export class Terrain {
     return Math.hypot(this.getHeight(x + e, z) - this.getHeight(x - e, z), this.getHeight(x, z + e) - this.getHeight(x, z - e)) / (2 * e);
   }
 
+  // troca cada bloco de terreno entre a malha de perto e a de longe conforme a distância da câmera
+  lod(x, y, z, range) {
+    for (let i = 0; i < this.meshes.length; i++) {
+      const m = this.meshes[i], b = m.geometry.boundingBox;
+      const dx = Math.max(b.min.x - x, 0, x - b.max.x), dy = Math.max(y - b.max.y, 0), dz = Math.max(b.min.z - z, 0, z - b.max.z), near = dx * dx + dy * dy + dz * dz < range * range;
+      m.visible = near; this.farMeshes[i].visible = !near;
+    }
+  }
+
   // Malhas em 4x4 chunks com cor por vértice (relevo, inclinação, floresta, concreto das cidades).
   buildMeshes(scene) {
     const T = textures(), N = this.N, W = N + 1, CH = 4, per = N / CH;
@@ -89,7 +138,7 @@ export class Terrain {
     const sand = C('#f2d98e'), wet = C('#c9ae72'), g1 = C('#48b02c'), g2 = C('#74c238'), forest = C('#2a8a30'), dirt = C('#b0824a'), rock = C('#a39d92'), rock2 = C('#7a7468'), snow = C('#f4f9fc'), conc = C('#c9c0ae'), town = C('#b4c874'), port = C('#d2c19a'), sea = C('#1d8fb8');
     const tmp = new THREE.Color(), grp = [];
     const normal = new THREE.Vector3();
-    this.meshes = [];
+    this.meshes = []; this.farMeshes = [];
     for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < CH; cx++) {
       const n = per + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -116,16 +165,20 @@ export class Terrain {
         }
         const v = 0.9 + nz * 0.2; col[k * 3] = tmp.r * v; col[k * 3 + 1] = tmp.g * v; col[k * 3 + 2] = tmp.b * v;
       }
-      const idx = new Uint16Array(per * per * 6); let p = 0;
-      for (let j = 0; j < per; j++) for (let i = 0; i < per; i++) {
-        const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-        idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
-      }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+      // normal em 8 bits e cor em 16 bits: mesma aparência com bem menos memória
+      const n8 = new Int8Array(n * n * 4); for (let i = 0; i < n * n; i++) for (let c = 0; c < 3; c++) n8[i * 4 + c] = Math.round(nor[i * 3 + c] * 127);
+      const c16 = new Uint16Array(n * n * 3); for (let i = 0; i < c16.length; i++) c16[i] = Math.min(1, col[i]) * 65535 + 0.5;
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true));
+      g.setAttribute('color', new THREE.BufferAttribute(c16, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      // malha de perto: só junta trechos realmente planos e de cor igual; malha de longe: tolera 25 cm (o fundo do mar mais)
+      g.setIndex(new THREE.BufferAttribute(gridIndex(pos, col, per, [4, 2], 0.04, 0.035), 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
+      const far = new THREE.BufferGeometry(); for (const k in g.attributes) far.setAttribute(k, g.attributes[k]); // mesmos vértices, menos triângulos
+      far.setIndex(new THREE.BufferAttribute(gridIndex(pos, col, per, [4, 2], 0.25, 9), 1));
+      far.boundingSphere = g.boundingSphere; far.boundingBox = g.boundingBox;
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); this.meshes.push(m);
+      const fm = new THREE.Mesh(far, mat); fm.receiveShadow = true; fm.visible = false; scene.add(fm); this.farMeshes.push(fm);
     }
     // água
     const wm = new THREE.MeshPhongMaterial({ color: 0x14a3dc, transparent: true, opacity: 0.88, shininess: 110, specular: 0xbbe0ff, depthWrite: false });

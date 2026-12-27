@@ -68,7 +68,7 @@ export class PlayerController {
     const cp = Math.cos(this.camPitch); _a.set(-Math.sin(this.camYaw) * cp, Math.sin(this.camPitch), -Math.cos(this.camYaw) * cp);
     const sk = (this.camDist || 3) * 0.85, ox = cam.position.x + _a.x * sk, oy = cam.position.y + _a.y * sk, oz = cam.position.z + _a.z * sk;
     const tw = m.world.col.raycast(ox, oy, oz, _a.x, _a.y, _a.z, wd.range);
-    this.onTarget = !!rayActors(m, p, ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)).actor;
+    this.onTarget = !!rayActors(m, p, ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)).actor || !!(m.boss && m.boss.rayHit(ox, oy, oz, _a.x, _a.y, _a.z, Math.min(tw, wd.range)));
   }
 
   groundCtl(dt) {

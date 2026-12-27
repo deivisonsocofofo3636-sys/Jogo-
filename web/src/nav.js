@@ -1,16 +1,17 @@
 // Navegação: índice das construções, ligação das estradas pelos fins de rua e caminho até um ponto
 // (sair do cômodo, passar pela porta, contornar casas).
 const CELL = 32;
+const gk = (i, j) => (i + 4096) * 8192 + j + 4096;
 
 export function indexBuildings(list) {
   const m = new Map();
-  for (const b of list) for (let i = Math.floor(b.x0 / CELL); i <= Math.floor(b.x1 / CELL); i++) for (let j = Math.floor(b.z0 / CELL); j <= Math.floor(b.z1 / CELL); j++) { const k = i + ',' + j; (m.get(k) || m.set(k, []).get(k)).push(b); }
+  for (const b of list) for (let i = Math.floor(b.x0 / CELL); i <= Math.floor(b.x1 / CELL); i++) for (let j = Math.floor(b.z0 / CELL); j <= Math.floor(b.z1 / CELL); j++) { const k = gk(i, j); (m.get(k) || m.set(k, []).get(k)).push(b); }
   return m;
 }
 
 // construção que contém (x,z), com as coordenadas locais da planta e o cômodo
 export function locate(index, x, z) {
-  const a = index.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)); if (!a) return null;
+  const a = index.get(gk(Math.floor(x / CELL), Math.floor(z / CELL))); if (!a) return null;
   for (const b of a) {
     if (!(x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) continue;
     const p = b.plan; if (!p || !p.toL) return { b, u: 0, v: 0, room: null };
@@ -34,7 +35,7 @@ function around(index, from, to) {
   const look = Math.min(L, 26), ex = from.x + (dx / L) * look, ez = from.z + (dz / L) * look, P = 0.35;
   let hit = null, ht = 2;
   const i0 = Math.floor((Math.min(from.x, ex) - 1) / CELL), i1 = Math.floor((Math.max(from.x, ex) + 1) / CELL), j0 = Math.floor((Math.min(from.z, ez) - 1) / CELL), j1 = Math.floor((Math.max(from.z, ez) + 1) / CELL);
-  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const b of index.get(i + ',' + j) || []) { const t = segBox(from.x, from.z, ex, ez, b.x0 - P, b.z0 - P, b.x1 + P, b.z1 + P); if (t !== null && t < ht) { ht = t; hit = b; } }
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const b of index.get(gk(i, j)) || []) { const t = segBox(from.x, from.z, ex, ez, b.x0 - P, b.z0 - P, b.x1 + P, b.z1 + P); if (t !== null && t < ht) { ht = t; hit = b; } }
   if (!hit) return to;
   // colado na parede: primeiro se afasta dela, senão nenhuma quina fica "visível"
   if (from.x > hit.x0 - P && from.x < hit.x1 + P && from.z > hit.z0 - P && from.z < hit.z1 + P) {

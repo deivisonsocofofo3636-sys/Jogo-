@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { textures } from './textures.js';
 
 const MAXP = 440;
+const COLORS = new Map(); // cores das partículas reaproveitadas (sem lixo de memória a cada tiro)
 const PV = `attribute float aSize; attribute vec4 aColor; varying vec4 vC; uniform float uScale;
 void main(){ vC = aColor; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }`;
 const PF = `varying vec4 vC; uniform sampler2D uMap; void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vC.rgb, vC.a * t.a); if(gl_FragColor.a < 0.01) discard; }`;
@@ -25,6 +26,7 @@ export class FX {
     this.tn = 0;
     // luz de disparo (única, sempre presente = sem recompilar shaders)
     this.flash = new THREE.PointLight(0xffc070, 0, 18, 2); scene.add(this.flash); this.flashT = 0;
+    this.live = 0; this.initRings(); // anéis criados já no carregamento: o shader compila antes da primeira explosão
   }
 
   setScale(h) { this.mat.uniforms.uScale.value = h * 0.9; }
@@ -39,7 +41,7 @@ export class FX {
       const dz = (o.dir ? o.dir.z : 0) + (Math.random() - 0.5) * (o.spread == null ? 1.5 : o.spread);
       p.x = x; p.y = y; p.z = z; p.vx = dx * sp; p.vy = dy * sp; p.vz = dz * sp; p.g = o.g == null ? 6 : o.g;
       p.life = p.max = (o.life || 0.5) * (0.6 + Math.random() * 0.7); p.s0 = o.s0 || 0.3; p.s1 = o.s1 || 0.1;
-      const c = o.color instanceof THREE.Color ? o.color : new THREE.Color(o.color || 0xffffff);
+      let c = o.color instanceof THREE.Color ? o.color : COLORS.get(o.color || 0xffffff); if (!c) COLORS.set(o.color || 0xffffff, (c = new THREE.Color(o.color || 0xffffff)));
       p.r = c.r; p.gc = c.g; p.b = c.b; p.a = o.a == null ? 0.9 : o.a;
     }
   }
@@ -73,18 +75,20 @@ export class FX {
     this.flash.position.set(x, y + 1.2, z); this.flash.intensity = 40; this.flashT = 0.14;
   }
 
+  initRings() { const g = new THREE.RingGeometry(0.82, 1, 36); g.rotateX(-Math.PI / 2); this.rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; this.scene.add(m); return { m, t: 1 }; }); this.rn = 0; }
+
   // anel de onda de choque no chão
   shock(x, y, z) {
-    if (!this.rings) { const g = new THREE.RingGeometry(0.82, 1, 36); g.rotateX(-Math.PI / 2); this.rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; this.scene.add(m); return { m, t: 1 }; }); this.rn = 0; }
     const r = this.rings[this.rn]; this.rn = (this.rn + 1) % this.rings.length; r.t = 0; r.m.position.set(x, y + 0.12, z); r.m.visible = true;
   }
 
   muzzle(pos, big) { this.flash.position.copy(pos); this.flash.intensity = big ? 14 : 9; this.flashT = 0.05; this.burst(pos.x, pos.y, pos.z, { n: 2, speed: 1, spread: 0.5, life: 0.35, s0: 0.25, s1: 0.8, color: 0xcccccc, g: -0.2, a: 0.35 }); }
 
   update(dt) {
+    let live = 0;
     for (let i = 0; i < MAXP; i++) {
       const p = this.p[i];
-      if (p.life > 0) {
+      if (p.life > 0) { live++;
         p.life -= dt; const k = 1 - Math.max(0, p.life) / p.max;
         p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 0.97; p.vz *= 0.97;
         this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
@@ -92,7 +96,9 @@ export class FX {
         this.col[i * 4] = p.r; this.col[i * 4 + 1] = p.gc; this.col[i * 4 + 2] = p.b; this.col[i * 4 + 3] = p.a * (1 - k);
       } else { this.size[i] = 0; this.col[i * 4 + 3] = 0; }
     }
-    const g = this.points.geometry; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aColor.needsUpdate = true;
+    // sem partículas vivas não há o que reenviar à GPU
+    if (live || this.live) { const g = this.points.geometry; g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aColor.needsUpdate = true; }
+    this.live = live; this.points.visible = live > 0;
     if (this.rings) for (const r of this.rings) if (r.m.visible) { r.t += dt / 0.42; if (r.t >= 1) { r.m.visible = false; continue; } const s = 0.6 + r.t * 7.5; r.m.scale.set(s, 1, s); r.m.material.opacity = (1 - r.t) * 0.75; }
     for (const t of this.tracers) if (t.life > 0) { t.life -= dt; if (t.life <= 0) t.m.visible = false; }
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) this.flash.intensity = 0; }

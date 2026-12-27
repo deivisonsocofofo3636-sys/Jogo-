@@ -3,6 +3,14 @@ import * as THREE from 'three';
 
 const _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Color();
 
+// cor (texto ou número) convertida uma vez só: montar o mapa chama isso dezenas de milhares de vezes
+const _cols = new Map();
+function setColor(c) {
+  if (typeof c === 'object') return _c.copy(c);
+  let v = _cols.get(c); if (!v) _cols.set(c, (v = new THREE.Color(c)));
+  return _c.copy(v);
+}
+
 // sombreamento assado dos interiores (materiais sem luz): teto/faces laterais um pouco mais escuros
 const shadeOf = (n) => (n.y > 0.5 ? 1 : n.y < -0.5 ? 0.62 : Math.abs(n.x) > 0.5 ? 0.7 : 0.86);
 
@@ -12,7 +20,7 @@ export class Layer {
   quad(p0, p1, p2, p3, color, uvs, hint) {
     _a.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); _b.set(p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]); _n.crossVectors(_a, _b).normalize();
     if (hint && _n.x * hint[0] + _n.y * hint[1] + _n.z * hint[2] < 0) { const t = p1; p1 = p3; p3 = t; _n.negate(); if (uvs) uvs = [uvs[0], uvs[1], uvs[6], uvs[7], uvs[4], uvs[5], uvs[2], uvs[3]]; }
-    _c.set(color); if (this.shade) _c.multiplyScalar(shadeOf(_n));
+    setColor(color); if (this.shade) _c.multiplyScalar(shadeOf(_n));
     const P = [p0, p1, p2, p3];
     for (let i = 0; i < 4; i++) {
       const p = P[i];
@@ -25,7 +33,7 @@ export class Layer {
   tri(p0, p1, p2, color, hint) {
     _a.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); _b.set(p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]); _n.crossVectors(_a, _b).normalize();
     if (hint && _n.x * hint[0] + _n.y * hint[1] + _n.z * hint[2] < 0) { const t = p1; p1 = p2; p2 = t; _n.negate(); }
-    _c.set(color); if (this.shade) _c.multiplyScalar(shadeOf(_n));
+    setColor(color); if (this.shade) _c.multiplyScalar(shadeOf(_n));
     for (const p of [p0, p1, p2]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(_n.x, _n.y, _n.z); this.col.push(_c.r, _c.g, _c.b); this.uv.push((p[0] + p[2]) * 0.25, (p[1] + p[0] - p[2]) * 0.25); }
     this.idx.push(this.n, this.n + 1, this.n + 2); this.n += 3;
   }
@@ -68,15 +76,15 @@ export class Layer {
     const g = new THREE.BufferGeometry(), nv = this.n;
     const col = new Uint16Array(nv * 3); for (let i = 0; i < col.length; i++) col[i] = Math.min(1, this.col[i]) * 65535 + 0.5;
     g.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-    let mid = null, half = null;
-    if (lean) {
-      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], p = this.pos;
-      for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; }
-      mid = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2); half = [0, 1, 2].map((k) => Math.max(0.001, (hi[k] - lo[k]) / 2));
-      const q = new Int16Array(nv * 3); for (let i = 0; i < p.length; i++) { const k = i % 3; q[i] = Math.round(((p[i] - mid[k]) / half[k]) * 32767); }
-      g.setAttribute('position', new THREE.BufferAttribute(q, 3, true));
-    } else {
-      g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    // posição em 16 bits (metade da memória). Com luz a escala é igual nos três eixos, para não distorcer as normais.
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], p = this.pos;
+    for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; }
+    const mid = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2);
+    let half = [0, 1, 2].map((k) => Math.max(0.001, (hi[k] - lo[k]) / 2));
+    if (!lean) half = half.map(() => Math.max(...half));
+    const q = new Int16Array(nv * 3); for (let i = 0; i < p.length; i++) { const k = i % 3; q[i] = Math.round(((p[i] - mid[k]) / half[k]) * 32767); }
+    g.setAttribute('position', new THREE.BufferAttribute(q, 3, true));
+    if (!lean) {
       const nr = new Int8Array(nv * 4); for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) nr[i * 4 + k] = Math.round(this.nor[i * 3 + k] * 127);
       g.setAttribute('normal', new THREE.BufferAttribute(nr, 4, true));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
@@ -84,7 +92,7 @@ export class Layer {
     g.setIndex(nv > 65000 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, material); m.castShadow = shadows; m.receiveShadow = shadows;
-    if (lean) { m.position.set(...mid); m.scale.set(...half); m.updateMatrix(); }
+    m.position.set(...mid); m.scale.set(...half); m.updateMatrix();
     return m;
   }
 }

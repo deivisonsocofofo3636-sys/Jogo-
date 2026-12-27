@@ -56,6 +56,8 @@ const SND = {
   icebuild: (v = 1) => { noise(0.28, 0.32 * v, 5200, 2200, 'highpass', 0.9); tone(1400, 0.22, 0.12 * v, 'triangle', 2600); tone(2100, 0.3, 0.09 * v, 'sine', 3100, 0.05); tone(180, 0.25, 0.2 * v, 'sine', 90); },
   icehit: (v = 1) => { noise(0.07, 0.2 * v, 6000, 3500, 'highpass', 1); tone(2400, 0.05, 0.07 * v, 'triangle', 1800); },
   icebreak: (v = 1) => { noise(0.5, 0.5 * v, 6500, 1400, 'highpass', 0.7); [2600, 3200, 1900, 2800].forEach((f, i) => tone(f, 0.18, 0.1 * v, 'triangle', f * 0.6, i * 0.04)); tone(120, 0.35, 0.28 * v, 'sine', 50); },
+  roar: (v) => { tone(84, 1.7, 0.6 * v, 'sawtooth', 36); tone(126, 1.3, 0.3 * v, 'square', 50, 0.05); noise(1.8, 0.55 * v, 950, 80, 'lowpass', 0.8); },
+  stomp: (v) => { noise(0.45, 0.7 * v, 320, 40, 'lowpass', 0.7); tone(50, 0.45, 0.65 * v, 'sine', 24); },
   land: () => { noise(0.2, 0.4, 400, 90, 'lowpass'); tone(70, 0.2, 0.3, 'sine', 40); },
   zone: () => { tone(300, 0.5, 0.2, 'sawtooth', 600); tone(300, 0.5, 0.2, 'sawtooth', 600, 0.6); },
   start: () => { tone(440, 0.25, 0.18, 'triangle'); tone(660, 0.25, 0.18, 'triangle', null, 0.2); tone(880, 0.5, 0.2, 'triangle', null, 0.4); },

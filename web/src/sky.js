@@ -32,7 +32,7 @@ export class Sky {
       vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: { uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) } },
     }));
-    this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.scale.setScalar(2500);
+    this.dome.frustumCulled = false; this.dome.renderOrder = 1000; // depois do cenário: só pinta os pixels que sobraram (celular agradece) this.dome.scale.setScalar(2500);
     scene.add(this.dome);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 2); this.sun.position.set(50, 80, 30); scene.add(this.sun, this.sun.target);

@@ -83,6 +83,7 @@ export class Hud {
     for (const k of m.crates.list) { if (k.kind === 'chest' || k.state === 'open') continue; c.fillStyle = k.kind === 'drop' ? '#ff4a3a' : '#f5c542'; c.strokeStyle = '#000'; c.lineWidth = 2; c.fillRect(w(k.x) - 7, w(k.z) - 7, 14, 14); c.strokeRect(w(k.x) - 7, w(k.z) - 7, 14, 14); }
     for (const a of m.actors) if (a !== m.player && a.alive && a.team === m.player.team && a.state !== 'plane') this.drawArrow(c, w(a.pos.x), w(a.pos.z), a.yaw, 11, '#3ee07a');
     if (m.marker) { c.fillStyle = '#ffb02e'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.arc(w(m.marker.x), w(m.marker.z), 11, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#000'; c.font = '900 14px system-ui'; c.fillText('✕', w(m.marker.x), w(m.marker.z) + 5); }
+    if (m.boss && m.boss.alive) { const x = w(m.boss.x), y = w(m.boss.z); c.fillStyle = '#d13bff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 15, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '900 20px system-ui'; c.fillText('!', x, y + 7); }
     const p = m.player; if (p.state !== 'plane') this.drawArrow(c, w(p.pos.x), w(p.pos.z), p.yaw, 14, '#3ee07a');
   }
   drawZone(c, w, k, lw) {
@@ -103,6 +104,7 @@ export class Hud {
     for (const k of m.crates.list) { if (k.kind === 'chest' || k.state === 'open') continue; const dx = w(k.x, p.pos.x), dz = w(k.z, p.pos.z); if (Math.abs(dx) < S / 2 && Math.abs(dz) < S / 2) { c.fillStyle = k.kind === 'drop' ? '#ff4a3a' : '#f5c542'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); if (k.kind === 'drop') c.rect(dx - 6, dz - 6, 12, 12); else { c.moveTo(dx, dz - 8); c.lineTo(dx + 7, dz); c.lineTo(dx, dz + 8); c.lineTo(dx - 7, dz); c.closePath(); } c.fill(); c.stroke(); } }
     for (const a of m.actors) { if (a === p || !a.alive || a.state === 'plane') continue; const ally = a.team === p.team, zb = a.isZombie; if (!ally && !zb) continue; const dx = w(a.pos.x, p.pos.x), dz = w(a.pos.z, p.pos.z); if (Math.abs(dx) < S / 2 && Math.abs(dz) < S / 2) { c.fillStyle = ally ? '#3ee07a' : '#ff4d4d'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(dx, dz, ally ? 6 : 4, 0, 6.3); c.fill(); c.stroke(); } }
     if (m.marker) { let dx = w(m.marker.x, p.pos.x), dz = w(m.marker.z, p.pos.z); const l = Math.hypot(dx, dz), lim = S / 2 - 10; if (l > lim) { dx *= lim / l; dz *= lim / l; } c.fillStyle = '#ffb02e'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(dx, dz, 8, 0, 6.3); c.fill(); c.stroke(); }
+    if (m.boss && m.boss.alive) { let dx = w(m.boss.x, p.pos.x), dz = w(m.boss.z, p.pos.z); const l = Math.hypot(dx, dz), lim = S / 2 - 12; if (l > lim) { dx *= lim / l; dz *= lim / l; } c.fillStyle = '#d13bff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.arc(dx, dz, 11, 0, 6.3); c.fill(); c.stroke(); }
     if (m.planeActive) { this.drawPlane(c, w(m.planePos.x, p.pos.x), w(m.planePos.z, p.pos.z), m.plane.yaw, 11); }
     c.restore(); this.drawArrow(c, S / 2, S / 2, 0, 14, '#3ee07a');
   }
@@ -127,6 +129,7 @@ export class Hud {
     const z = m.zone; if (z.started && z.state !== 'done') mark(bearing(z.to.x, z.to.z), '#4a9bff', 'ci');
     if (m.marker) mark(bearing(m.marker.x, m.marker.z), '#ffb02e', 'di');
     for (const k of m.crates.list) if (k.kind === 'drop' && k.state !== 'open') mark(bearing(k.x, k.z), '#ff4a3a', 'sq');
+    if (m.boss && m.boss.alive) mark(bearing(m.boss.x, m.boss.z), '#d13bff', 'di');
     c.fillStyle = '#ffb02e'; c.beginPath(); c.moveTo(W / 2 - 6, 0); c.lineTo(W / 2 + 6, 0); c.lineTo(W / 2, 7); c.closePath(); c.fill();
     const deg = Math.round(((((head * 180) / Math.PI) % 360) + 360) % 360); c.font = '800 10px system-ui,sans-serif'; c.fillStyle = '#ffb02e'; c.fillText(String(deg).padStart(3, '0') + '°', W / 2, 16);
   }

@@ -159,3 +159,12 @@ O save continua o mesmo.
 - O servidor valida dano, vida, inventário, loot, zona, paredes de gelo, granadas e vitória.
 - Ainda não tem no online: veículos, baús e suprimentos aéreos. Amigos e convites ficam para a próxima etapa.
 - Os modos offline não mudaram e não usam internet. O servidor está em `server/` (veja a branch `ultima-zona-servidor`).
+
+## Versão 0.11.0 (Desempenho)
+
+- Desenho bem mais leve: itens longe da câmera não são mais desenhados, terreno com versão simplificada à distância, casas, veículos e vegetação escondidos quando a neblina cobre.
+- Menos processamento por quadro (grades numéricas, partículas paradas não são reenviadas, sombras em quadros alternados na qualidade mais baixa) e menos alocações de memória.
+- Shaders preparados durante o carregamento, para evitar travadinhas na partida.
+- Resolução fixa: a "Resolução dinâmica" agora vem desligada e pode ser ligada em Configurações.
+- Há um segredo escondido no mapa (modos offline).
+
