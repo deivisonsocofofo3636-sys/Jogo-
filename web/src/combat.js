@@ -20,7 +20,7 @@ export function rayActors(match, shooter, ox, oy, oz, dx, dy, dz, max) {
     if (shooter && a.team === shooter.team) continue; // sem fogo amigo: o tiro atravessa aliados
     const ay = a.state === 'fall' ? a.pos.y - 0.3 : a.pos.y;
     const hh = a.state === 'fall' ? 0.6 : a.height, headY = a.state === 'fall' ? ay + 0.5 : ay + a.headY;
-    const tb = rayCyl(ox, oy, oz, dx, dy, dz, a.pos.x, a.pos.z, a.dragon ? 5.5 : 0.34, ay, ay + (a.dragon ? 16 : hh - 0.22)); // o dragão é um alvo enorme
+    const tb = rayCyl(ox, oy, oz, dx, dy, dz, a.pos.x, a.pos.z, a.dragon ? 62 : 0.34, ay, ay + (a.dragon ? 185 : hh - 0.22)); // o dragão é um alvo enorme
     const th = a.dragon ? Infinity : raySphere(ox, oy, oz, dx, dy, dz, a.pos.x, headY, a.pos.z, 0.2);
     if (th < best.t) best = { t: th, actor: a, head: true }; else if (tb < best.t) best = { t: tb, actor: a, head: false };
   }

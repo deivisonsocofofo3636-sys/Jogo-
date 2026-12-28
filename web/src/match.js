@@ -279,7 +279,7 @@ export class Match {
     for (const a of this.actors) this.syncActor(a, dt);
     this.loot.update(dt, this.player.pos.x, this.player.pos.z, this.camera);
     this.pc.updateCamera(dt);
-    { const c = this.camera; this.world.update(c.position.x, c.position.z, this.sky.night || 0, this.scene.fog.far, c.position.y, Math.max(1, 68 / c.fov)); }
+    { const c = this.camera, big = !!(this.dragon && this.dragon.farView), far = this.scene.fog.far; this.world.update(c.position.x, c.position.z, this.sky.night || 0, big ? Math.min(far, 1500) : far, c.position.y, Math.max(1, 68 / c.fov), big ? 850 : far); }
     this.cullVehicles();
     this.sky.follow(this.camera.position, this.spectate && !this.player.alive ? this.spectate.pos : this.player.pos, dt);
     this.fx.update(dt); this.weather.update(dt, this.camera.position);

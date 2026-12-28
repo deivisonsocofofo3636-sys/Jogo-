@@ -1054,3 +1054,11 @@ html.kbm #hud .btns.dbtns{display:none!important}
 .tb.d-tail{right:calc(var(--safe-r) + 3vw + 26vh);bottom:calc(8vh + var(--safe-b));width:15vh;height:15vh;border-color:rgba(90,220,170,.9);background:rgba(20,110,90,.4)}
 .tb.d-roar{right:calc(var(--safe-r) + 3vw + 20vh);bottom:calc(27vh + var(--safe-b));width:14vh;height:14vh;border-color:rgba(200,120,255,.9);background:rgba(90,30,140,.4)}
 .tb.d-fly{right:calc(var(--safe-r) + 3vw + 1vh);bottom:calc(50vh + var(--safe-b));width:13vh;height:13vh;border-color:rgba(140,200,255,.9);background:rgba(30,80,150,.4)}
+
+/* marcadores de inimigos vistos pelo dragão gigante */
+#hud #dmarks{position:fixed;inset:0;overflow:hidden;pointer-events:none!important;z-index:2}
+#hud #dmarks *{pointer-events:none!important}
+#dmarks i{position:absolute;left:-7px;top:-7px;width:14px;height:14px}
+#dmarks i::before{content:'';position:absolute;inset:2px;background:#ff3b30;border:1.5px solid #fff;transform:rotate(45deg)}
+#dmarks b{position:absolute;left:50%;top:13px;transform:translateX(-50%);font:800 9px system-ui;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;font-style:normal}
+#hud[data-cine] #dmarks{display:none}

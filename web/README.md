@@ -37,7 +37,7 @@ node build.mjs --dev    # sem minificar
 | `world.js`, `terrain.js`, `settlements.js`, `vegetation.js`, `colliders.js`, `lbuilder.js` | mapa, terreno, construções, colisão |
 | `character.js`, `weapons3d.js`, `vehicles3d.js`, `sky.js`, `fx.js`, `textures.js`, `geo.js` | modelos, céu/iluminação, efeitos |
 | `audio.js`, `input.js`, `storage.js`, `config.js`, `util.js` | som sintetizado, controles, save, constantes |
-| `dragon.js`, `dragondata.js`, `dragonmode.js` | monstro secreto: modelo e animações, malha, transformação e controle |
+| `dragon.js`, `dragondata.js`, `dragonmode.js` | monstro secreto: esqueleto e animações, dados do modelo, transformação e controle |
 | `arte.js`, `arte/`, `icons.js` | arte feita na Higgsfield (fachadas e ícones) embutida no HTML e mapa dos ícones |
 
 ## Versão 0.2 (atualização)
@@ -173,3 +173,9 @@ O save continua o mesmo.
 
 - O segredo do mapa agora é jogável, com modelo 3D próprio, animações, ataques e efeitos (modos offline).
 - Avisos da tela não roubam mais o toque dos botões nem do giro da câmera.
+
+## Versão 0.13.0 (Colosso)
+
+- O segredo do mapa ganhou um modelo novo, com as animações do próprio modelo.
+- Agora ele é maior que a maior montanha da ilha, com câmera, ataques, fogo e sombra na escala nova.
+- Marcadores mostram os inimigos, que lá de cima viram pontinhos.

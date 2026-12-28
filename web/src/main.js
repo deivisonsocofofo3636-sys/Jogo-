@@ -229,7 +229,8 @@ const app = {
   // ---------- por quadro ----------
   updateFog(dt) {
     if (!this.scene) return; const m = this.match, F = this.scene.fog, st = m ? m.player.state : 'ground', air = st === 'plane' || st === 'fall' || st === 'chute';
-    const fk = m && m.wx ? m.wx.fogK : 1, tn = (air ? 350 : 60) * Math.max(0.4, fk), tf = air ? Math.max(this.Q.fog * fk, 2300 * Math.max(fk, 0.45)) : this.Q.fog * fk, k = Math.min(1, dt * 1.6);
+    const big = !!(m && m.dragon && m.dragon.farView); // como dragão gigante, precisa enxergar longe
+    const fk = m && m.wx ? m.wx.fogK : 1, tn = big ? 800 * Math.max(0.6, fk) : (air ? 350 : 60) * Math.max(0.4, fk), tf = big ? 2500 * Math.max(0.6, fk) : air ? Math.max(this.Q.fog * fk, 2300 * Math.max(fk, 0.45)) : this.Q.fog * fk, k = Math.min(1, dt * (big ? 3 : 1.6));
     F.near += (tn - F.near) * k; F.far += (tf - F.far) * k; this.camera.far = Math.max(F.far + 250, 900); this.camera.updateProjectionMatrix();
   },
 

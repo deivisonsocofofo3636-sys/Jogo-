@@ -190,14 +190,14 @@ export class World {
   setQuality(q) { this.lowDetail = !q.detail; this.veg.setDensity(q.trees, q.rocks); this.grass.setLevel(q.detail || 0); GU.uWind.value = q.detail ? 1 : 0; GU.uWave.value = q.detail ? 1 : 0; }
 
   // liga só o que está perto da câmera (móveis, muros, jardins e postes); de noite as casas ficam com luz quente
-  update(x, z, night = 0, far = 1e9, y = 0, zoom = 1) {
+  update(x, z, night = 0, far = 1e9, y = 0, zoom = 1, vegFar = far) {
     const low = this.lowDetail;
     this.terrain.lod(x, y, z, (low ? 170 : 240) * zoom);
     // além do fim da neblina tudo tem a cor do horizonte: não precisa desenhar
     for (const t of this.town) t.mesh.visible = Math.hypot(x - t.x, z - t.z) - t.r < far;
     cull(this.innerCells, x, z, low ? 30 : 46); cull(this.detailCells, x, z, low ? 90 : 160);
     for (const s of this.shells) s.mesh.visible = Math.hypot(x - s.x, z - s.z) < s.r + (low ? 50 : 120);
-    for (const m of this.veg.meshes) { const s = m.boundingSphere, d = Math.hypot(x - s.center.x, z - s.center.z) - s.radius; m.visible = d < (m.userData.fixed ? (low ? 170 : 320) * zoom : far); }
+    for (const m of this.veg.meshes) { const s = m.boundingSphere, d = Math.hypot(x - s.center.x, z - s.center.z) - s.radius; m.visible = d < (m.userData.fixed ? (low ? 170 : 320) * zoom : vegFar); }
     this.intMat.color.setRGB(1 - night * 0.22, 1 - night * 0.34, 1 - night * 0.52); this.glowMat.color.setScalar(0.62 + night * 0.38);
   }
 
