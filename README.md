@@ -19,6 +19,9 @@ Contas, salas, chat e partidas com até 50 jogadores. Funciona em um serviço gr
 Menu > **ONLINE** > cole o endereço > **CONECTAR** > **CRIAR CONTA**.
 Guarde o código de recuperação que aparece: sem ele não dá para trocar uma senha esquecida.
 
+## Testar a Guerra do Dragão
+O dragão só desperta com 0,1% de chance. Para ver o evento com os amigos, no Render abra o serviço, entre em **Environment**, crie a variável `DRAGON_CHANCE` com o valor `1` e salve. Depois de testar, apague a variável.
+
 ## Limites do plano grátis
 - O servidor dorme depois de 15 minutos sem ninguém. A primeira conexão depois disso leva cerca de 1 minuto.
 - Há limite mensal de horas e de dados. Partidas com poucos amigos gastam pouco; partidas cheias gastam bem mais.
