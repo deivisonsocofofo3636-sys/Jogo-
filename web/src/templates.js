@@ -94,7 +94,7 @@ export const TEMPLATE = `
   </div>
   <div class="rew-stack" id="rew-stack"></div>
   <button class="hero-plate" id="hero-plate" data-go="custom" aria-label="Trocar personagem"><span class="hp-l"><b id="hero-name">Rafa</b><small id="hero-role"></small></span><span class="hp-r">${ICON.shirt}<i>TROCAR</i></span></button>
-  <div class="menu-foot"><span>v0.13.0 · Colosso</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.14.0 · Guerra do Dragão</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">
@@ -186,7 +186,7 @@ export const TEMPLATE = `
     <div id="touch"><div id="joyBase"><div id="joyKnob"></div></div><div id="runlock"><span class="rl-arm">▲ SOLTE PARA TRAVAR</span><span class="rl-on">» CORRIDA TRAVADA</span></div></div>
     <div class="g g-all topleft"><div id="minimap"><canvas id="mini" width="300" height="300"></canvas><i class="north">N</i></div><div id="zoneinfo"><i></i><span id="zonetxt">—</span></div></div>
     <div class="g g-all topcenter"><div class="pill" id="pill-a"><b id="alive">11</b><small id="alive-l">VIVOS</small></div><div class="pill" id="pill-b"><b id="kills">0</b><small id="kills-l">ABATES</small></div><div class="pill" id="pill-c"><b id="pc-v">0</b><small id="pc-l">ONDA</small></div></div>
-    <div class="g g-ground g-vehicle g-air" id="compwrap"><canvas id="compass" width="480" height="34"></canvas></div>
+    <div class="g g-ground g-vehicle g-air g-mount" id="compwrap"><canvas id="compass" width="480" height="34"></canvas></div>
     <div id="bossbar"><b>VOCÊ É O DRAGÃO · <em></em></b><div><i></i></div></div>
     <div id="dcross" class="g g-ground"></div>
     <div class="g g-all topright"><div class="mini-btns"><button class="icon-btn net-only" data-act="chat" aria-label="Chat">${ICON.chat}</button><button class="icon-btn" data-act="bag" data-k="TAB" aria-label="Mochila"><span class="ico bagico" style="--ix:2;--iy:2"></span></button><button class="icon-btn" data-act="map" data-k="M" aria-label="Mapa">${ICON.map}</button><button class="icon-btn" id="emobtn" data-act="emote" data-k="B" aria-label="Emotes">${ICON.smile}</button><button class="icon-btn" data-act="pause" data-k="ESC" aria-label="Pausar">${ICON.pause}</button></div><div id="trainbox" class="g g-ground"><div id="trainstat"></div><button class="btn small" data-act="trainReset"><span>ZERAR</span></button></div><div id="feed"></div></div>
@@ -194,9 +194,9 @@ export const TEMPLATE = `
     <div id="emotes" class="g g-ground"><small>EMOTES</small><div>${EMOTE_BTNS}</div></div>
     <div id="fps" class="g g-all"></div>
     <div id="banner"><b></b><small></small></div>
-    <div id="cross" class="xh g g-ground">${XH_HTML}<q id="rld"></q><u id="hitm"></u><div id="dnum"></div></div>
+    <div id="cross" class="xh g g-ground g-mount">${XH_HTML}<q id="rld"></q><u id="hitm"></u><div id="dnum"></div></div>
     <div id="dmg"></div><div id="zonev"></div><div id="scopev"></div><div id="dmgdir"></div>
-    <div class="g g-ground g-vehicle botcenter">
+    <div class="g g-ground g-vehicle g-mount botcenter">
       <div id="vitals"><div class="bar ar" id="arbar"><s id="arfill"></s></div><div class="bar hp"><i id="hpfill"></i><b id="hptxt">100</b></div><div class="bar en"><i id="enfill"></i></div></div>
       <div id="slots"><div class="slot" data-act="slot0" id="slot0"><small>1</small><b></b><em></em></div><div class="slot" data-act="slot1" id="slot1"><small>2</small><b></b><em></em></div>
         <div class="cons" data-act="useBandage" data-k="3" id="c-bandage"><i>+</i><b>0</b></div><div class="cons" data-act="useMedkit" data-k="4" id="c-medkit"><i>✚</i><b>0</b></div><div class="cons" data-act="useEnergy" data-k="5" id="c-energy"><i>⚡</i><b>0</b></div><div class="cons" data-act="throwNade" data-k="G" id="c-grenade"><i>●</i><b>0</b></div></div>
@@ -219,8 +219,14 @@ export const TEMPLATE = `
       <button class="tb d-tail" data-act="dTail"><i></i><span>CAUDA</span></button>
       <button class="tb d-roar" data-act="dRoar"><i></i><span>RUGIR</span></button>
       <button class="tb d-fly" data-act="dFly"><i></i><span>VOAR</span></button>
+      <button class="tb d-storm" data-act="dStorm"><i></i><span>RAIOS</span></button>
+      <button class="tb d-wave" data-act="dWave"><i></i><span>ONDA</span></button>
     </div>
-    <button id="prompt" class="g g-ground g-vehicle" data-act="interact"><i></i><span></span></button>
+    <div class="g g-mount btns mbtns">
+      <button class="tb fire" data-act="fire" aria-label="Atirar">${ICON.fire}</button>
+      <button class="tb wmis" data-act="wMissile"><i></i><span>MÍSSIL</span></button>
+    </div>
+    <button id="prompt" class="g g-ground g-vehicle g-mount" data-act="interact"><i></i><span></span></button>
     <div class="g g-vehicle vbtns"><button class="tb brake" data-act="handbrake"><span>FREIO</span></button><div id="speedo"><b id="kmh">0</b><small>km/h</small></div></div>
     <div class="g g-plane planebox"><div class="pl-info"><b>VOCÊ ESTÁ NO AVIÃO</b><small id="pl-sub">Marque o pouso no mapa</small></div>
       <button class="btn primary big" data-act="planeJump">${ICON.plane}<span>SALTAR</span></button>

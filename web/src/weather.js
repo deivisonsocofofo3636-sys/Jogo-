@@ -6,6 +6,7 @@ export const WEATHERS = {
   clear: { id: 'clear', name: 'Céu limpo', fogK: 1, dim: 1, gray: 0, rain: 0 },
   fog:   { id: 'fog',   name: 'Névoa',     fogK: 0.45, dim: 0.85, gray: 0.5, rain: 0 },
   rain:  { id: 'rain',  name: 'Chuva',     fogK: 0.62, dim: 0.62, gray: 0.6, rain: 1 },
+  storm: { id: 'storm', name: 'Tempestade', fogK: 0.8, dim: 0.55, gray: 0.85, rain: 1 }, // só na Guerra do Dragão
 };
 export function rollWeather() { const x = Math.random(); return x < 0.55 ? 'clear' : x < 0.78 ? 'fog' : 'rain'; }
 

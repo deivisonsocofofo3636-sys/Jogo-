@@ -38,8 +38,8 @@ export class PlayerController {
     if (p.morph || p.dragon) { Input.vehicleMode = false; this.onTarget = false; this.prompt = null; Input.setRunLock(Input.runLock && !p.morph); Audio.wind(0); m.dragon.control(dt); return; }
     this.look(dt); if (p.state !== 'ground') { this.onTarget = false; Input.setRunLock(false); }
     if (p.state === 'plane') this.planeCtl(dt); else if (p.state === 'fall' || p.state === 'chute') this.airCtl(dt);
-    else if (p.state === 'ground') this.groundCtl(dt); else if (p.state === 'vehicle') this.vehCtl(dt);
-    Audio.wind(p.state === 'fall' ? clamp(-p.vel.y / 60, 0, 1) : p.state === 'chute' ? 0.12 : 0);
+    else if (p.state === 'ground') this.groundCtl(dt); else if (p.state === 'vehicle') this.vehCtl(dt); else if (p.state === 'mount') m.war.playerMount();
+    if (p.state !== 'mount') Audio.wind(p.state === 'fall' ? clamp(-p.vel.y / 60, 0, 1) : p.state === 'chute' ? 0.12 : 0);
   }
 
   planeCtl() {
@@ -116,9 +116,10 @@ export class PlayerController {
     for (const it of list) if (useful(p, it) && (!best || it.d < best.d)) best = it;
     this.near = best;
     if (this.autoT <= 0) { this.autoT = 0.15; for (const it of list) if (it.d < 1.4 && it.kind !== 'weapon' && useful(p, it)) tryPickup(p, it, m.loot, true); else if (it.d < 1.4 && it.kind === 'weapon' && (!p.weapons[0] || !p.weapons[1])) tryPickup(p, it, m.loot, true); }
+    const mt = m.war && m.war.active ? m.war.nearMount(p) : null; // torreta ou caça ao alcance
     const C = m.crates; this.nearCrate = !p.opening && C ? C.nearest(p.pos.x, p.pos.z, 2.6, p) : null; const nc = this.nearCrate, op = p.opening;
-    this.prompt = op ? { text: `Abrindo ${CRATE_NAME[op.kind]}… ${Math.round((op.prog / op.hold) * 100)}%`, kind: 'crate', color: '#f5c542' } : this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : nc ? { text: `Abrir ${CRATE_NAME[nc.kind]} (${nc.hold} s)`, kind: 'crate', color: '#f5c542' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color, ico: iconKey(best) } : null;
-    if (I.pressed('interact') || I.pressed('vehicle')) { if (op) { /* já abrindo */ } else if (this.nearVeh) { m.enterVehicle(p, this.nearVeh); Audio.play('click'); } else if (nc) C.startOpen(nc, p); else if (best) tryPickup(p, best, m.loot, false); }
+    this.prompt = op ? { text: `Abrindo ${CRATE_NAME[op.kind]}… ${Math.round((op.prog / op.hold) * 100)}%`, kind: 'crate', color: '#f5c542' } : mt ? { text: mt.kind === 'turret' ? 'Usar a torreta' : 'Pilotar o caça', kind: 'veh' } : this.nearVeh ? { text: 'Dirigir ' + VEHICLE_TYPES[this.nearVeh.kind].name, kind: 'veh' } : nc ? { text: `Abrir ${CRATE_NAME[nc.kind]} (${nc.hold} s)`, kind: 'crate', color: '#f5c542' } : best ? { text: 'Pegar ' + best.name, kind: 'item', color: best.color, ico: iconKey(best) } : null;
+    if (I.pressed('interact') || I.pressed('vehicle')) { if (op) { /* já abrindo */ } else if (mt) mt.enter(p); else if (this.nearVeh) { m.enterVehicle(p, this.nearVeh); Audio.play('click'); } else if (nc) C.startOpen(nc, p); else if (best) tryPickup(p, best, m.loot, false); }
   }
 
   startSlide() {
@@ -171,10 +172,13 @@ export class PlayerController {
   }
 
   updateCamera(dt) {
+    const w = this.m.war; if (w && w.ownsCamera) { w.camera(dt); return; }
     const dg = this.m.dragon; if (dg && dg.ownsCamera) { dg.camera(dt, this); return; }
     const m = this.m, p = m.player, cam = m.camera, W = m.world; let fovT = 68;
     cam.rotation.order = 'YXZ';
-    if (p.state === 'plane') {
+    if (p.state === 'mount' && p.mount) {
+      fovT = p.mount.camera(cam, this); if (cam.near !== 0.3) { cam.near = 0.3; cam.updateProjectionMatrix(); }
+    } else if (p.state === 'plane') {
       const P = m.plane.mesh; P.updateMatrixWorld();
       if (this.view === 'in') {
         const sway = Math.sin(m.time * 1.3) * 0.02;

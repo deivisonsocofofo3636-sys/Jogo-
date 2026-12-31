@@ -179,3 +179,9 @@ O save continua o mesmo.
 - O segredo do mapa ganhou um modelo novo, com as animações do próprio modelo.
 - Agora ele é maior que a maior montanha da ilha, com câmera, ataques, fogo e sombra na escala nova.
 - Marcadores mostram os inimigos, que lá de cima viram pontinhos.
+
+## Versão 0.14.0 (Guerra do Dragão)
+
+- Evento especial: quando alguém vira o dragão, a partida pausa e todos os vivos vão para uma base aérea no meio do oceano (pistas, hangares, torre, porta-aviões), com tempestade, chuva e ondas gigantes.
+- O dragão tem barra de vida gigante, fogo, mordida, cauda, rugido, raios e onda. Os outros usam armas, torretas antiaéreas, caças com míssil e jipes.
+- Vale no offline (Battle Royale e Squad, com bots), no online (o servidor decide dano, vida do chefe e vencedor) e no modo de treino "Guerra do Dragão".

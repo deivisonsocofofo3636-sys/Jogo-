@@ -4,9 +4,11 @@ import { WEAPONS, AMMO, ARMOR, CONSUMABLES, ATTACH, ABILITIES, ZONE_PHASES, ICE,
 import { rollItem } from '../../src/lootroll.js';
 import { mulberry32, clamp } from '../../src/util.js';
 import { encodeSnap, WIDS, F, ONLINE_MODES } from '../../src/net/shared.js';
+import { SPOT } from '../../src/war/layout.js';
+import { watchSecret } from './dragonwar.js';
 
 const PLANE_ALT = 430, PLANE_SPEED = 50, PLANE_L = 1100;
-const PLANE = 0, FALL = 1, CHUTE = 2, GROUND = 3, DEAD = 4;
+const PLANE = 0, FALL = 1, CHUTE = 2, GROUND = 3, DEAD = 4, MOUNT = 5;
 const VMAX = [0, 80, 42, 20, 0]; // velocidade máxima aceita (m/s) em cada estado
 export const TIMES = { ready: 45000, zoneStart: 50, lost: 45000, countdown: 25000 };
 const fin = Number.isFinite;
@@ -15,7 +17,8 @@ const r1 = (v) => Math.round(v * 10) / 10;
 
 export class Game {
   // members: [{ conn, user, look }] — conn.send(obj) e conn.bin(buffer)
-  constructor(world, mode, members, onResult) {
+  constructor(world, mode, members, onResult, opts = {}) {
+    this.chance = opts.dragonChance ?? SPOT.chance; this.war = null;
     this.world = world; this.mode = ONLINE_MODES[mode] || ONLINE_MODES.solo; this.onResult = onResult || (() => {});
     this.col = world.colliders(); this.started = false; this.over = false; this.created = Date.now(); this.time = 0; this.n = 0;
     this.players = members.map((m, i) => this.newPlayer(i + 1, Math.floor(i / this.mode.team), m));
@@ -30,7 +33,7 @@ export class Game {
     return { pid, team, conn: m.conn, uid: m.user.id, name: m.user.name, look, ab: ABILITIES[look.ci] || {}, ready: false, alive: true, ended: false, st: PLANE,
       x: 0, y: PLANE_ALT, z: 0, yaw: 0, pitch: 0, fl: 0, spd: 0, budget: 40, moved: 0, hp: 100, vest: 0, vestDur: 0, helmet: 0,
       weapons: [null, null], cur: 0, ammo: { light: 0, medium: 0, shell: 0, heavy: 0 }, items: { bandage: 0, medkit: 0, energy: 0, grenade: 0, ice: 2 },
-      kills: 0, dmg: 0, lastHit: null, lastHitT: -99, use: null, reload: null, nextShot: 0, iceAt: 0, zoneAcc: 0, lostAt: 0 };
+      kills: 0, dmg: 0, lastHit: null, lastHitT: -99, use: null, reload: null, nextShot: 0, iceAt: 0, zoneAcc: 0, lostAt: 0, mount: null };
   }
 
   byPid(id) { return this.players[id - 1] || null; }
@@ -66,7 +69,7 @@ export class Game {
 
   addLoot(def, x, z, y, tell = true) {
     if (this.loot.size >= 1500) return;
-    const it = { id: this.lootId++, def, x: r1(x), z: r1(z), y: r1(y == null ? this.world.height(x, z) : y) }; this.loot.set(it.id, it);
+    const it = { id: this.lootId++, def, x: r1(x), z: r1(z), y: r1(y == null ? this.height(x, z) : y) }; this.loot.set(it.id, it);
     if (tell) this.cast({ t: 'loot+', l: [[it.id, def, it.x, it.z, it.y]] });
   }
 
@@ -76,13 +79,14 @@ export class Game {
       players: this.players.map((q) => ({ id: q.pid, name: q.name, team: q.team, ...q.look, alive: q.alive, st: q.st, x: r1(q.x), y: r1(q.y), z: r1(q.z) })),
       loot: [...this.loot.values()].map((it) => [it.id, it.def, it.x, it.z, it.y]),
       walls: [...this.walls.values()].map((w) => this.wallDef(w)),
-      zone: this.zoneMsg(), inv: this.invMsg(p), hp: p.hp, kills: p.kills,
+      zone: this.zoneMsg(), inv: this.invMsg(p), hp: p.hp, kills: p.kills, war: this.war ? this.war.state(p) : null,
     };
   }
 
   invMsg(p) { return { t: 'inv', w: p.weapons.map((w) => (w ? { id: w.id, mag: w.mag, att: w.att } : null)), c: p.cur, a: { ...p.ammo }, i: { ...p.items }, v: p.vest, vd: Math.round(p.vestDur), h: p.helmet }; }
   sendInv(p) { this.send(p, this.invMsg(p)); }
   zoneMsg() { const z = this.zone; return { t: 'zone', ph: z.ph, st: z.st, left: z.t, cur: z.cur, from: z.from, to: z.to, dmg: z.dmg }; }
+  height(x, z) { return this.war ? this.war.height(x, z) : this.world.height(x, z); }
   wallDef(w) { return { id: w.id, o: w.o, x: w.x, z: w.z, yaw: w.yaw, y0: w.y0, hp: w.hp, age: this.time - w.born }; }
 
   planeAt(t) { const P = this.plane, s = PLANE_SPEED * t; return { x: P.x0 + P.dx * s, z: P.z0 + P.dz * s, s }; }
@@ -99,6 +103,24 @@ export class Game {
     if (!this.started || this.over) return;
     if (m.t === 'resync') return this.send(p, this.startMsg(p, true));
     if (!p.alive) return;
+    const W = this.war;
+    if (W) {
+      switch (m.t) {
+        case 'mv': return W.move(p, m);
+        case 'mount': return W.mount(p, m);
+        case 'unmount': return W.unmount(p, m);
+        case 'whit': return W.whit(p);
+        case 'mis': return W.missile(p, m);
+        case 'mishit': return W.missileHit(p);
+        case 'mfire': return p.mount != null ? this.cast({ t: 'mfire', p: p.pid, on: m.on ? 1 : 0 }, p) : undefined;
+        case 'dact': return W.action(p, m);
+        case 'daim': return W.aimAt(p, m);
+        case 'dstorm': return W.storm(p, m);
+        case 'dwave': return W.castWave(p, m);
+        case 'emote': break;
+        default: if (W.busy || p === W.dragon || p.mount != null) return; // partida pausada, dragão ou dentro de um veículo
+      }
+    }
     switch (m.t) {
       case 'jump': return this.jump(p);
       case 'fall': if (p.st === GROUND && fin(m.d) && m.d > 0) this.hurt(p, Math.min(m.d, 120), null, false, 'queda', true); return;
@@ -130,6 +152,7 @@ export class Game {
     if (fin(m.r)) p.yaw = m.r; if (fin(m.pt)) p.pitch = clamp(m.pt, -1.5, 1.5);
     p.fl = (m.f | 0) & (F.crouch | F.prone | F.reload | F.slide | F.heal | F.air); p.spd = clamp(+m.v || 0, 0, 80);
     if ((m.c === 0 || m.c === 1) && m.c !== p.cur && p.weapons[m.c]) { p.cur = m.c; p.reload = null; }
+    watchSecret(this, p);
   }
 
   eye(p) { return p.y + (p.fl & F.prone ? 0.5 : p.fl & F.crouch ? 1.15 : 1.55); }
@@ -148,13 +171,14 @@ export class Game {
     if (Math.hypot(o[0] - p.x, o[2] - p.z) > 12 || Math.abs(o[1] - p.y) > 12) return;
     const ends = (Array.isArray(m.e) ? m.e : []).filter(vec).slice(0, 4);
     this.near({ t: 'shot', p: p.pid, w: m.w, s: silent ? 1 : 0, e: ends }, p.x, p.z, p);
-    const hits = (Array.isArray(m.h) ? m.h : []).slice(0, def.pellets), total = new Map();
+    const hits = (Array.isArray(m.h) ? m.h : []).slice(0, def.pellets), total = new Map(), W = this.war;
     for (const h of hits) {
       const q = Array.isArray(h) && this.byPid(h[0]); if (!q || q === p || !q.alive || q.team === p.team || q.st === PLANE) continue;
-      const d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); if (d > def.range + 8) continue;
+      const boss = W && q === W.dragon, range = W ? Math.max(def.range, 520) : def.range;
+      const d = boss ? Math.max(0, Math.hypot(q.x - p.x, q.z - p.z) - 62) : Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); if (d > range + 8) continue;
       const ey = this.eye(p);
-      if (!this.sight(p.x, ey, p.z, q.x, q.y + 1.0, q.z) && !this.sight(p.x, ey, p.z, q.x, this.eye(q), q.z) && !this.sight(o[0], o[1], o[2], q.x, this.eye(q), q.z)) continue;
-      const head = !!h[1], fall = def.pellets > 1 ? Math.max(0.15, 1 - d / def.range) : 1 - 0.3 * Math.min(1, d / def.range);
+      if (!boss && !this.sight(p.x, ey, p.z, q.x, q.y + 1.0, q.z) && !this.sight(p.x, ey, p.z, q.x, this.eye(q), q.z) && !this.sight(o[0], o[1], o[2], q.x, this.eye(q), q.z)) continue;
+      const head = !!h[1] && !boss, fall = def.pellets > 1 ? Math.max(0.15, 1 - d / range) : 1 - 0.3 * Math.min(1, d / range);
       const dmg = def.dmg * fall * (head ? 2 : 1) * (silent ? 0.92 : 1), t = total.get(q) || { dmg: 0, head: false, list: [] };
       t.list.push([dmg, head]); total.set(q, t);
     }
@@ -170,6 +194,7 @@ export class Game {
 
   hurt(p, dmg, src, head, weapon, raw = false) {
     if (!p.alive) return 0;
+    if (this.war) { const r = this.war.hurt(p, dmg, src, weapon); if (r !== null) return r; }
     if (!raw) {
       if (p.ab.armor) dmg *= p.ab.armor;
       if (head && p.helmet) dmg *= 1 - ARMOR.helmet[p.helmet].red;
@@ -254,17 +279,24 @@ export class Game {
     for (const w of [...this.walls.values()]) { const d = Math.hypot(w.x - gx, w.z - gz) - 1.2; if (d <= R) this.hurtWall(w, NADE.MAXDMG * 1.3 * Math.pow(1 - clamp(d, 0, R) / R, 1.2)); }
     for (const q of this.players) {
       if (!q.alive || q.st === PLANE || (q !== p && q.team === p.team)) continue;
-      const cy = q.y + (q.fl & F.prone ? 0.3 : q.fl & F.crouch ? 0.7 : 1), d = Math.hypot(q.x - gx, cy - gy, q.z - gz); if (d > R) continue;
-      if (d > 2.2 && !this.sight(gx, gy + 0.2, gz, q.x, cy, q.z)) continue;
+      const boss = this.war && q === this.war.dragon;
+      const cy = boss ? clamp(gy, q.y, q.y + 160) : q.y + (q.fl & F.prone ? 0.3 : q.fl & F.crouch ? 0.7 : 1), d = boss ? Math.max(0, Math.hypot(q.x - gx, q.z - gz) - 62) : Math.hypot(q.x - gx, cy - gy, q.z - gz); if (d > R) continue;
+      if (!boss && d > 2.2 && !this.sight(gx, gy + 0.2, gz, q.x, cy, q.z)) continue;
       const dmg = NADE.MAXDMG * Math.pow(1 - d / R, 1.35); if (dmg < 1) continue;
       const done = this.hurt(q, dmg, p, false, 'Granada'); if (q !== p) p.dmg += done;
     }
   }
 
   kill(v, killer, weapon) {
-    if (!v.alive) return; v.alive = false; v.st = DEAD; v.use = v.reload = null;
+    if (!v.alive) return; v.alive = false;
+    if (this.war && v.mount != null) this.war.release(v, v.st === MOUNT);
+    v.st = DEAD; v.use = v.reload = null;
     if (killer && killer !== v) killer.kills++;
-    let n = 0; const drop = (def) => { const i = n++; this.addLoot(def, v.x + Math.cos(i * 1.7) * 1.1, v.z + Math.sin(i * 1.7) * 1.1, Math.max(this.world.height(v.x, v.z), v.y > this.world.height(v.x, v.z) + 6 ? 0 : v.y)); };
+    if (this.war) { // na guerra não cai equipamento e o fim é decidido pelo evento
+      this.cast({ t: 'die', v: v.pid, k: killer && killer !== v ? killer.pid : null, w: weapon || 'zona', alive: this.aliveCount() });
+      return this.war.check();
+    }
+    let n = 0; const drop = (def) => { const i = n++; this.addLoot(def, v.x + Math.cos(i * 1.7) * 1.1, v.z + Math.sin(i * 1.7) * 1.1, Math.max(this.height(v.x, v.z), v.y > this.height(v.x, v.z) + 6 ? 0 : v.y)); };
     for (const w of v.weapons) if (w) { drop({ kind: 'weapon', id: w.id }); for (const k of Object.keys(w.att)) if (w.att[k]) drop({ kind: 'att', id: k }); }
     for (const t of Object.keys(v.ammo)) if (v.ammo[t] > 0) drop({ kind: 'ammo', type: t, n: Math.min(v.ammo[t], AMMO[t].pack) });
     if (v.vest) drop({ kind: 'vest', lvl: v.vest }); if (v.helmet) drop({ kind: 'helmet', lvl: v.helmet });
@@ -283,10 +315,10 @@ export class Game {
   finishTeam(team, place) {
     for (const p of this.players) if (p.team === team && !p.ended) this.finish(p, place);
   }
-  finish(p, place) {
-    p.ended = true; const win = place === 1 && this.teams > 1, time = Math.round(this.time);
-    const xp = Math.round(40 + p.kills * 25 + (win ? 150 : place <= 3 && this.teams > 3 ? 60 : 0) + Math.min(20, time / 60) * 8);
-    const r = { win, place, total: this.teams, kills: p.kills, dmg: Math.round(p.dmg), time, xp };
+  finish(p, place, total = this.teams) {
+    p.ended = true; const win = place === 1 && total > 1, time = Math.round(this.time);
+    const xp = Math.round(40 + p.kills * 25 + (win ? 150 : place <= 3 && total > 3 ? 60 : 0) + Math.min(20, time / 60) * 8);
+    const r = { win, place, total, kills: p.kills, dmg: Math.round(p.dmg), time, xp };
     this.send(p, { t: 'end', ...r }); this.onResult(p.uid, r);
   }
 
@@ -296,7 +328,7 @@ export class Game {
     if (!this.started) { this.drop(p); p.lostAt = 1; return; } // saiu antes de começar: eliminado logo no início
     p.conn = null;
     if (p.alive) this.kill(p, p.lastHit && this.time - p.lastHitT < 10 ? p.lastHit : null, 'saiu');
-    if (!p.ended) this.finish(p, this.aliveTeams().size + 1);
+    if (!p.ended) { if (this.war) this.finish(p, 2, 2); else this.finish(p, this.aliveTeams().size + 1); }
   }
   drop(p) {
     p.conn = null; p.lostAt = Date.now();
@@ -310,23 +342,26 @@ export class Game {
     const dt = Math.min(0.5, (now - this.last) / 1000); this.last = now; this.time += dt; this.n++;
     if (this.players.every((p) => !p.conn && now - p.lostAt > TIMES.lost)) { this.over = true; return; }
     // avião: quem está dentro acompanha a rota; no fim todos saltam
-    const q = this.planeAt(this.time);
-    for (const p of this.players) if (p.st === PLANE && p.alive) { p.x = q.x; p.z = q.z; if (q.s > this.plane.len - 80) this.jump(p); }
-    this.updateZone(dt);
+    const q = this.planeAt(this.time), W = this.war;
+    if (!W) { // na guerra o avião e a zona ficam parados
+      for (const p of this.players) if (p.st === PLANE && p.alive) { p.x = q.x; p.z = q.z; if (q.s > this.plane.len - 80) this.jump(p); }
+      this.updateZone(dt);
+    }
     for (const p of this.players) {
       if (!p.alive) continue;
       if (p.lostAt && !p.conn) { // caiu a conexão: desce sozinho e, passado o prazo, sai da partida
-        if (p.st === FALL || p.st === CHUTE) { p.st = CHUTE; p.y = Math.max(this.world.height(p.x, p.z), p.y - 25 * dt); if (p.y <= this.world.height(p.x, p.z) + 0.2) p.st = GROUND; }
+        if (!W && (p.st === FALL || p.st === CHUTE)) { p.st = CHUTE; p.y = Math.max(this.world.height(p.x, p.z), p.y - 25 * dt); if (p.y <= this.world.height(p.x, p.z) + 0.2) p.st = GROUND; }
         if (now - p.lostAt > TIMES.lost) { this.kill(p, p.lastHit && this.time - p.lastHitT < 20 ? p.lastHit : null, 'desconectado'); continue; }
       }
       if (p.reload && this.time >= p.reload.t) { this.finishReload(p); this.sendInv(p); }
       if (p.use && this.time >= p.use.t) this.finishUse(p);
       if (p.ab.regen && p.hp < 100 && this.time - p.lastHitT > 6) p.hp = Math.min(100, p.hp + p.ab.regen * dt);
       const Z = this.zone;
-      if (Z.ph >= 0 && p.st === GROUND && Math.hypot(p.x - Z.cur.x, p.z - Z.cur.z) > Z.cur.r) { p.zoneAcc += Z.dmg * dt; if (p.zoneAcc >= 2) { const d = Math.floor(p.zoneAcc); p.zoneAcc -= d; this.hurt(p, d, null, false, 'zona', true); } }
+      if (!W && Z.ph >= 0 && p.st === GROUND && Math.hypot(p.x - Z.cur.x, p.z - Z.cur.z) > Z.cur.r) { p.zoneAcc += Z.dmg * dt; if (p.zoneAcc >= 2) { const d = Math.floor(p.zoneAcc); p.zoneAcc -= d; this.hurt(p, d, null, false, 'zona', true); } }
     }
     for (const w of [...this.walls.values()]) if (this.time - w.born > ICE.life) this.dropWall(w);
     for (const [k, v] of this.nades) if (this.time - v.t > 12) this.nades.delete(k);
+    if (W) W.tick(dt);
     this.snapshots();
   }
 
@@ -349,11 +384,11 @@ export class Game {
   }
 
   snapshots() {
-    const all = this.players.filter((p) => p.alive && p.st !== PLANE).map((p) => ({ id: p.pid, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, st: p.st, fl: p.fl | (p.lostAt ? F.away : 0), w: p.weapons[p.cur] ? WIDS.indexOf(p.weapons[p.cur].id) + 1 : 0, spd: p.spd }));
+    const all = this.players.filter((p) => p.alive && p.st !== PLANE).map((p) => ({ id: p.pid, x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, st: p.st, fl: p.fl | (p.lostAt ? F.away : 0), w: p.mount != null ? p.mount + 1 : p.weapons[p.cur] ? WIDS.indexOf(p.weapons[p.cur].id) + 1 : 0, spd: p.spd }));
     for (const v of this.players) {
       if (!v.conn) continue;
       // longe: atualiza só 2 vezes por segundo (poupa internet)
-      const list = all.filter((o) => o.id !== v.pid && (this.n % 5 === 0 || !v.alive || Math.hypot(o.x - v.x, o.z - v.z) < 450));
+      const list = all.filter((o) => o.id !== v.pid && (this.war || this.n % 5 === 0 || !v.alive || Math.hypot(o.x - v.x, o.z - v.z) < 450));
       v.conn.bin(encodeSnap(Math.round(this.time * 1000), list));
     }
   }

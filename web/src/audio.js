@@ -63,6 +63,7 @@ const SND = {
   flap: (v) => { noise(0.42, 0.34 * v, 260, 700, 'bandpass', 0.7); noise(0.3, 0.2 * v, 500, 120, 'lowpass', 0.7, 0.12); },
   morph: (v) => { tone(55, 3.2, 0.32 * v, 'sawtooth', 220); tone(110, 3, 0.16 * v, 'triangle', 660); noise(3, 0.22 * v, 160, 2400, 'bandpass', 2); },
   land: () => { noise(0.2, 0.4, 400, 90, 'lowpass'); tone(70, 0.2, 0.3, 'sine', 40); },
+  thunder: (v = 1) => { noise(2.2, 0.85 * v, 700, 40, 'lowpass', 0.5); tone(46, 1.6, 0.5 * v, 'sine', 22); noise(0.22, 0.45 * v, 5200, 900, 'highpass', 0.7); },
   zone: () => { tone(300, 0.5, 0.2, 'sawtooth', 600); tone(300, 0.5, 0.2, 'sawtooth', 600, 0.6); },
   start: () => { tone(440, 0.25, 0.18, 'triangle'); tone(660, 0.25, 0.18, 'triangle', null, 0.2); tone(880, 0.5, 0.2, 'triangle', null, 0.4); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, 0.18, 'triangle', null, i * 0.16)),

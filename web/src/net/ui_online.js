@@ -7,7 +7,7 @@ import { Audio } from '../audio.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SAVE_KEY = 'ultimazona.save.v1';
-const GAME_MSGS = new Set(['inv', 'zone', 'hp', 'die', 'loot+', 'loot-', 'shot', 'wall+', 'wall', 'wall-', 'nade', 'emote', 'pos', 'end', 'chat']);
+const GAME_MSGS = new Set(['inv', 'zone', 'hp', 'die', 'loot+', 'loot-', 'shot', 'wall+', 'wall', 'wall-', 'nade', 'emote', 'pos', 'end', 'chat', 'war', 'boss', 'dact', 'daim', 'storm', 'wave', 'mounted', 'unmounted', 'mt', 'mfire', 'mis', 'dhit']);
 const xpParts = (xp) => { let l = 1, rest = xp || 0; while (rest >= 120 + 60 * (l - 1)) { rest -= 120 + 60 * (l - 1); l++; } return { l, rest, need: 120 + 60 * (l - 1) }; };
 
 export class OnlineUI {

@@ -20,6 +20,7 @@ import { abilityFor } from './economy.js';
 import { makeLogic } from './modes.js';
 import { Crates } from './crates.js';
 import { DragonMode } from './dragonmode.js';
+import { DragonWar } from './war/war.js';
 import { mulberry32, TAU, clamp } from './util.js';
 
 const _v = new THREE.Vector3();
@@ -75,6 +76,7 @@ export class Match {
     for (const a of this.actors) if (!a.isDummy && !a.isZombie) a.addItem('ice', a.isPlayer ? 2 : Math.random() < 0.45 ? 1 + (Math.random() < 0.3 ? 1 : 0) : 0);
     this.world.labels.visible = !!drop;
     this.dragon = new DragonMode(this);
+    this.war = new DragonWar(this); this.dragon.war = this.war;
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
     this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(this.logic.weather() || rollWeather(), this.sky); this.wx = this.weather.kind;
     this.sky.setTime(this.logic.skyTime(0));
@@ -119,7 +121,7 @@ export class Match {
 
   assistDir(a, ox, oy, oz, dir) {
     let best = null, bc = 0.9975;
-    for (const t of this.actors) { if (t === a || !t.alive || t.state === 'plane' || t.team === a.team) continue; const vx = t.pos.x - ox, vy = t.pos.y + 1.2 - oy, vz = t.pos.z - oz, L = Math.hypot(vx, vy, vz); if (L > 110 || L < 2) continue; const c = (vx * dir.x + vy * dir.y + vz * dir.z) / L; if (c > bc) { bc = c; best = [vx / L, vy / L, vz / L]; } }
+    for (const t of this.actors) { if (t === a || !t.alive || t.state === 'plane' || t.team === a.team || t.dragon) continue; const vx = t.pos.x - ox, vy = t.pos.y + 1.2 - oy, vz = t.pos.z - oz, L = Math.hypot(vx, vy, vz); if (L > 110 || L < 2) continue; const c = (vx * dir.x + vy * dir.y + vz * dir.z) / L; if (c > bc) { bc = c; best = [vx / L, vy / L, vz / L]; } }
     if (best) dir.set(dir.x + (best[0] - dir.x) * 0.4, dir.y + (best[1] - dir.y) * 0.4, dir.z + (best[2] - dir.z) * 0.4).normalize();
   }
   recoilKick(d) { this.pc.kick(d); }
@@ -144,7 +146,7 @@ export class Match {
     if (victim.pos.distanceToSquared(this.player.pos) < 14400) this.fx.death(victim.pos.x, victim.pos.y, victim.pos.z);
     if (!victim.isZombie) {
       this.hud.feed(killer && killer !== victim ? killer.name : null, victim.name, wname, victim.isPlayer || (killer && killer.isPlayer));
-      if (killer && killer.isPlayer && victim !== killer) this.hud.banner('ELIMINOU ' + victim.name.toUpperCase(), this.mode.teams ? `${this.logic.teamAlive(1)} inimigos restantes` : `${this.aliveCount()} restantes`, 2200);
+      if (killer && killer.isPlayer && victim !== killer) this.hud.banner('ELIMINOU ' + victim.name.toUpperCase(), this.war && this.war.active ? `${this.war.aliveCount()} combatentes restantes` : this.mode.teams ? `${this.logic.teamAlive(1)} inimigos restantes` : `${this.aliveCount()} restantes`, 2200);
     }
     if (victim.isPlayer) this.logic.onPlayerDeath(killer); else this.logic.onKill(victim, killer);
   }
@@ -185,9 +187,10 @@ export class Match {
 
   // ---- visuais ----
   syncActor(a, dt) {
+    if (a.gone || a.puppet) return; // fora do evento / o dragão do treino é desenhado pelo DragonMode
     if (!a.isPlayer && a.state !== 'plane') { // LOD: bots distantes não são desenhados nem animados
       // além disso o personagem teria 2 ou 3 pixels; o zoom da mira aumenta o alcance
-      const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = (a.state === 'fall' || a.state === 'chute' ? 500 : 260) * Math.max(1, 68 / this.camera.fov), far = dx * dx + dz * dz > lim * lim;
+      const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = (a.state === 'fall' || a.state === 'chute' || (this.war && this.war.active) ? 620 : 260) * Math.max(1, 68 / this.camera.fov), far = dx * dx + dz * dz > lim * lim;
       if (far !== a._far) { a._far = far; a.root.visible = !far; }
       if (far) return;
       const d2 = dx * dx + dz * dz; a.char.setLod(a.char.lo ? d2 > 26 * 26 : d2 > 32 * 32); // modelo leve para bots longe
@@ -198,6 +201,7 @@ export class Match {
     else if (a.state === 'chute') { mode = 'chute'; a.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; a.chuteK = Math.min(1, a.chuteK + dt * 1.6); const k = a.chuteK; a.chute.scale.set(k, k, k); a.chute.position.y = 1.83; a.chute.rotation.y = a.yaw; }
     else if (a.state === 'vehicle') { mode = 'drive'; const v = a.vehicle; v.seatWorld(a.root.position); a.root.position.y -= 0.5; ch.root.rotation.y = v.yaw; extra.steer = v.steer; a.pos.copy(v.pos); }
     else if (a.state === 'dead') mode = 'dead';
+    else if (a.state === 'mount') { a.mount.seat(a); mode = a.mount.kind === 'turret' ? 'drive' : 'sit'; }
     else { a.root.position.copy(a.pos); ch.root.rotation.y = a.yaw; if (a.weapon === null && a.speed < 0.3) mode = 'idle'; }
     if (mode === 'ground' || mode === 'idle') { // animação do corpo: direção do movimento, pulo/pouso, recarga, troca, ciclo de ferrolho/pump, arremesso e construção
       const spd = a.speed; let ma = 0; if (spd > 0.35) { const yy = a.yaw, vx = a.vel.x, vz = a.vel.z; ma = Math.atan2((vx * Math.cos(yy) - vz * Math.sin(yy)), (-vx * Math.sin(yy) - vz * Math.cos(yy))); }
@@ -208,8 +212,8 @@ export class Match {
       extra.throwP = a.throwT > 0 ? 1 - a.throwT / (a.throwDur || 0.55) : -1; extra.buildP = a.buildT > 0 ? 1 - a.buildT / (a.buildDur || 0.5) : -1;
     }
     ch.update(dt, { mode, speed: a.state === 'ground' ? a.speed : 0, crouch: a.crouch, pitch: a.pitch, recoil: a.recoil, healing: a.useT > 0 && a.useItem !== 'energy', zombie: a.isZombie, emote: a.emote, emoteT: a.emoteT, ...extra });
-    if (a.isPlayer || a.state === 'ground') a.root.visible = true;
-    if (a.isPlayer && this.dragon) this.dragon.dressHuman(a);
+    if ((a.isPlayer && !(a.mount && a.mount.kind === 'jet')) || a.state === 'ground') a.root.visible = true;
+    if (this.dragon && (a.isPlayer || a === this.dragon.owner)) this.dragon.dressHuman(a);
     // passos
     if (a.state === 'ground' && a.onGround && a.speed > 1.5) { a.stepT -= dt * a.speed * 0.22; if (a.stepT <= 0) { a.stepT = 1; const d = Math.hypot(a.pos.x - this.player.pos.x, a.pos.z - this.player.pos.z); if (a.isPlayer) Audio.play('step'); else if (d < 25) Audio.playAt('step', d * 1.5); this.stepFx(a, d); } }
     // poeira do pouso (uma vez por aterrissagem)
@@ -235,7 +239,7 @@ export class Match {
     const B = this.blobs, W = this.world, T = W.terrain, cam = this.camera.position;
     B.mat.opacity = this.app.Q.shadows ? 0.26 : 0.48; B.begin();
     for (const a of this.actors) {
-      if (!a.alive || !a.root.visible || !(a.state === 'ground' || a.state === 'chute' || a.state === 'fall') || a.pos.distanceToSquared(cam) > 4900) continue;
+      if (!a.alive || a.gone || a.dragon || !a.root.visible || !(a.state === 'ground' || a.state === 'chute' || a.state === 'fall') || a.pos.distanceToSquared(cam) > 4900) continue;
       if (a.prone) B.add(T, a.pos.x, a.pos.y, a.pos.z, a.onGround, 0.85, 1.9, a.yaw); else B.add(T, a.pos.x, a.pos.y, a.pos.z, a.state === 'ground' && a.onGround, 0.95, 0.95);
     }
     for (const v of this.vehicles) if (v.pos.distanceToSquared(cam) < 14400) { const moto = v.kind === 'moto'; B.add(T, v.pos.x, v.pos.y, v.pos.z, true, moto ? 1.1 : 2.7, moto ? 2.5 : 4.4, v.yaw); }
@@ -255,6 +259,7 @@ export class Match {
     if (this.paused || this.over) { if (this.over) this.postUpdate(dt); return; }
     dt = Math.min(dt, 0.05); this.time += dt;
     this.sky.setTime(this.logic.skyTime(this.time));
+    if (this.war && this.war.active) { this.war.update(dt); return; } // evento: o diretor cuida do quadro
     if (this.planeActive) this.updatePlane(dt);
     this.pc.update(dt);
     for (const b of this.bots) {
@@ -289,6 +294,7 @@ export class Match {
   }
 
   dispose() {
+    this.war && this.war.dispose();
     for (const a of this.actors) { if (a.root.parent) a.root.parent.remove(a.root); }
     for (const v of this.vehicles) this.scene.remove(v.mesh);
     if (this.grenades) { this.grenades.clear(); this.scene.remove(this.grenades.warm); } this.ice && this.ice.dispose(); this.blobs && this.blobs.dispose(); this.weather && this.weather.dispose(this.sky); this.scene.remove(this.beam); if (this.plane && this.planeActive) this.scene.remove(this.plane.mesh);

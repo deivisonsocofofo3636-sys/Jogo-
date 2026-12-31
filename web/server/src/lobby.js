@@ -9,7 +9,7 @@ export const cleanLook = (l = {}) => ({ ci: clampInt(l.ci, 7), oi: clampInt(l.oi
 export const cleanText = (t) => String(t || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 
 export class Lobby {
-  constructor(world, accounts, log = () => {}) { this.world = world; this.accounts = accounts; this.log = log; this.rooms = new Map(); this.games = new Set(); }
+  constructor(world, accounts, log = () => {}, opts = {}) { this.opts = opts; this.world = world; this.accounts = accounts; this.log = log; this.rooms = new Map(); this.games = new Set(); }
 
   stats() { return { salas: this.rooms.size, partidas: this.games.size }; }
 
@@ -78,7 +78,7 @@ export class Lobby {
   startGame(room) {
     room.startAt = 0;
     const members = room.members.map((m) => ({ conn: m, user: m.user, look: m.look }));
-    const game = new Game(this.world, room.mode, members, (uid, res) => this.accounts.record(uid, res).then((u) => { const c = members.find((m) => m.user.id === uid); if (c) c.conn.user = u; if (c) c.conn.send({ t: 'profile', xp: u.xp, stats: u.stats }); }).catch((e) => this.log('resultado: ' + e.message)));
+    const game = new Game(this.world, room.mode, members, (uid, res) => this.accounts.record(uid, res).then((u) => { const c = members.find((m) => m.user.id === uid); if (c) c.conn.user = u; if (c) c.conn.send({ t: 'profile', xp: u.xp, stats: u.stats }); }).catch((e) => this.log('resultado: ' + e.message)), this.opts);
     room.game = game; this.games.add(game); game.room = room;
     game.players.forEach((p, i) => { members[i].conn.game = game; members[i].conn.gp = p; });
     for (const m of room.members) m.send({ t: 'room', room: this.info(room, m) });

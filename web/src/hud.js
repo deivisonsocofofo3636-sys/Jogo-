@@ -3,7 +3,6 @@ import { applyLayout } from './hudedit.js';
 import { WEAPONS, AMMO, ARMOR, CONSUMABLES, MAP, ZONE_PHASES, ATTACH, EMOTES, EMOTE_SLOTS } from './config.js';
 import { iconKey, icoHTML, setIconVars } from './icons.js';
 import { SAVE } from './storage.js';
-import { SETTLEMENTS } from './terrain.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { applyXhair, targetGap } from './xhair.js';
@@ -76,12 +75,13 @@ export class Hud {
     const m = this.match; if (!m) return; const c = this.bctx, S = 900, k = S / MAP.size, w = (v) => (v + MAP.half) * k;
     c.clearRect(0, 0, S, S); c.drawImage(m.world.mapCanvas, 0, 0, S, S);
     c.font = '800 20px system-ui,sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.7)'; c.fillStyle = '#fff';
-    for (const s of SETTLEMENTS) { c.strokeText(s.name, w(s.x), w(s.z) - 6); c.fillText(s.name, w(s.x), w(s.z) - 6); }
+    for (const st of m.world.settlements) { const s = st.def; c.strokeText(s.name, w(s.x), w(s.z) - 6); c.fillText(s.name, w(s.x), w(s.z) - 6); }
     this.drawZone(c, w, k, 3);
     if (m.planeActive) { const P = m.plane, a = P.p0, b = { x: P.p0.x + P.dir.x * P.len, z: P.p0.z + P.dir.z * P.len }; c.setLineDash([12, 10]); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(w(a.x), w(a.z)); c.lineTo(w(b.x), w(b.z)); c.stroke(); c.setLineDash([]); this.drawPlane(c, w(m.planePos.x), w(m.planePos.z), m.plane.yaw, 16); }
     for (const v of m.vehicles) { c.fillStyle = '#ffd24a'; c.fillRect(w(v.pos.x) - 5, w(v.pos.z) - 5, 10, 10); }
     for (const k of m.crates.list) { if (k.kind === 'chest' || k.state === 'open') continue; c.fillStyle = k.kind === 'drop' ? '#ff4a3a' : '#f5c542'; c.strokeStyle = '#000'; c.lineWidth = 2; c.fillRect(w(k.x) - 7, w(k.z) - 7, 14, 14); c.strokeRect(w(k.x) - 7, w(k.z) - 7, 14, 14); }
     for (const a of m.actors) if (a !== m.player && a.alive && a.team === m.player.team && a.state !== 'plane') this.drawArrow(c, w(a.pos.x), w(a.pos.z), a.yaw, 11, '#3ee07a');
+    if (m.war && m.war.active && m.war.arena) m.war.drawMap(c, (x, z) => [w(x), w(z)], 13);
     if (m.marker) { c.fillStyle = '#ffb02e'; c.strokeStyle = '#000'; c.lineWidth = 3; c.beginPath(); c.arc(w(m.marker.x), w(m.marker.z), 11, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#000'; c.font = '900 14px system-ui'; c.fillText('✕', w(m.marker.x), w(m.marker.z) + 5); }
     const p = m.player; if (p.state !== 'plane') this.drawArrow(c, w(p.pos.x), w(p.pos.z), p.yaw, 14, '#3ee07a');
   }
@@ -94,16 +94,17 @@ export class Hud {
   drawPlane(c, x, y, yaw, s) { this.drawArrow(c, x, y, yaw, s, '#fff'); }
 
   drawMini() {
-    const m = this.match, c = this.mctx, S = 300, R = 270, k = S / (R * 2), p = m.player, yaw = m.pc.camYaw, mk = m.world.mapCanvas.width / MAP.size;
+    const m = this.match, c = this.mctx, S = 300, R = m.war && m.war.active && m.war.arena ? 390 : 270, k = S / (R * 2), p = m.player, yaw = m.pc.camYaw, mk = m.world.mapCanvas.width / MAP.size;
     c.fillStyle = '#1f4a63'; c.fillRect(0, 0, S, S); c.save(); c.translate(S / 2, S / 2); c.rotate(yaw);
     c.drawImage(m.world.mapCanvas, ((p.pos.x + MAP.half) - R) * mk, ((p.pos.z + MAP.half) - R) * mk, R * 2 * mk, R * 2 * mk, -S / 2, -S / 2, S, S);
     const w = (v, o) => (v - o) * k; const z = m.zone;
     if (z.started) { c.strokeStyle = '#4a9bff'; c.lineWidth = 4; c.beginPath(); c.arc(w(z.cur.x, p.pos.x), w(z.cur.z, p.pos.z), z.cur.r * k, 0, 6.3); c.stroke(); if (z.state === 'wait' || z.state === 'shrink') { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(w(z.to.x, p.pos.x), w(z.to.z, p.pos.z), z.to.r * k, 0, 6.3); c.stroke(); } }
     for (const v of m.vehicles) { const dx = w(v.pos.x, p.pos.x), dz = w(v.pos.z, p.pos.z); if (Math.abs(dx) < S / 2 && Math.abs(dz) < S / 2) { c.fillStyle = '#ffd24a'; c.fillRect(dx - 4, dz - 4, 8, 8); } }
     for (const k of m.crates.list) { if (k.kind === 'chest' || k.state === 'open') continue; const dx = w(k.x, p.pos.x), dz = w(k.z, p.pos.z); if (Math.abs(dx) < S / 2 && Math.abs(dz) < S / 2) { c.fillStyle = k.kind === 'drop' ? '#ff4a3a' : '#f5c542'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); if (k.kind === 'drop') c.rect(dx - 6, dz - 6, 12, 12); else { c.moveTo(dx, dz - 8); c.lineTo(dx + 7, dz); c.lineTo(dx, dz + 8); c.lineTo(dx - 7, dz); c.closePath(); } c.fill(); c.stroke(); } }
-    for (const a of m.actors) { if (a === p || !a.alive || a.state === 'plane') continue; const ally = a.team === p.team, zb = a.isZombie; if (!ally && !zb) continue; const dx = w(a.pos.x, p.pos.x), dz = w(a.pos.z, p.pos.z); if (Math.abs(dx) < S / 2 && Math.abs(dz) < S / 2) { c.fillStyle = ally ? '#3ee07a' : '#ff4d4d'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(dx, dz, ally ? 6 : 4, 0, 6.3); c.fill(); c.stroke(); } }
+    for (const a of m.actors) { if (a === p || !a.alive || a.state === 'plane') continue; const ally = a.team === p.team, zb = a.isZombie || (p.dragon && m.war && m.war.active && !a.gone); if (!ally && !zb) continue; if (a.gone || a.puppet) continue; const dx = w(a.pos.x, p.pos.x), dz = w(a.pos.z, p.pos.z); if (Math.abs(dx) < S / 2 && Math.abs(dz) < S / 2) { c.fillStyle = ally ? '#3ee07a' : '#ff4d4d'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(dx, dz, ally ? 6 : 4, 0, 6.3); c.fill(); c.stroke(); } }
     if (m.marker) { let dx = w(m.marker.x, p.pos.x), dz = w(m.marker.z, p.pos.z); const l = Math.hypot(dx, dz), lim = S / 2 - 10; if (l > lim) { dx *= lim / l; dz *= lim / l; } c.fillStyle = '#ffb02e'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(dx, dz, 8, 0, 6.3); c.fill(); c.stroke(); }
     if (m.planeActive) { this.drawPlane(c, w(m.planePos.x, p.pos.x), w(m.planePos.z, p.pos.z), m.plane.yaw, 11); }
+    if (m.war && m.war.active && m.war.arena) m.war.drawMap(c, (x, z, edge) => { let dx = w(x, p.pos.x), dz = w(z, p.pos.z); if (edge) { const l = Math.hypot(dx, dz), lim = S / 2 - 14; if (l > lim) { dx *= lim / l; dz *= lim / l; } } return [dx, dz]; }, 7);
     c.restore(); this.drawArrow(c, S / 2, S / 2, 0, 14, '#3ee07a');
   }
 
@@ -185,7 +186,7 @@ export class Hud {
     const arm = p.useT > 0 ? `<em>Usando ${CONSUMABLES[p.useItem].name}… ${p.useT.toFixed(1)}s</em>` : [vest, helm].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
     if (this._arm !== arm) { this._arm = arm; E.armor.innerHTML = arm; }
     // prompt
-    const pr = m.pc.prompt, pe = E.prompt; if (pr && (p.state === 'ground' || p.state === 'vehicle')) { pe.classList.remove('none'); pe.querySelector('span').textContent = pr.text; const pi = pe.querySelector('i'); pi.classList.toggle('has', !!pr.ico); if (pr.ico) { pi.style.background = ''; setIconVars(pi, pr.ico); } else pi.style.background = pr.color || 'var(--acc)'; } else pe.classList.add('none');
+    const pr = m.pc.prompt, pe = E.prompt; if (pr && (p.state === 'ground' || p.state === 'vehicle' || p.state === 'mount')) { pe.classList.remove('none'); pe.querySelector('span').textContent = pr.text; const pi = pe.querySelector('i'); pi.classList.toggle('has', !!pr.ico); if (pr.ico) { pi.style.background = ''; setIconVars(pi, pr.ico); } else pi.style.background = pr.color || 'var(--acc)'; } else pe.classList.add('none');
     // zona
     const z = m.zone, zi = E.zoneinfo; let txt = 'ZONA INICIA APÓS O POUSO';
     if (z.started) { if (z.state === 'wait') txt = 'ZONA FECHA EM ' + fmtTime(z.t); else if (z.state === 'shrink') txt = 'ZONA FECHANDO ' + fmtTime(z.t); else txt = 'ZONA FINAL'; }
@@ -200,7 +201,7 @@ export class Hud {
       cr.classList.toggle('on-enemy', !!(X.xEnemy && m.pc.onTarget)); cr.classList.toggle('hide', scopeOn);
       const rl = p.reloadT > 0 && p.wdef ? Math.round(clamp(1 - p.reloadT / (p.reloadDur || p.wdef.reload), 0, 1) * 100) : -1;
       if (rl !== this._rl) { this._rl = rl; E.rld.classList.toggle('on', rl >= 0); E.rld.style.setProperty('--rl', Math.max(0, rl)); }
-    }
+    } else if (p.state === 'mount' && this._gapSet !== -1) { this._gapSet = -1; cr.style.setProperty('--g', '12px'); cr.classList.remove('on-enemy', 'hide'); E.rld.classList.remove('on'); this._rl = -1; }
     // voo
     if (this.mode === 'air' || this.mode === 'chute') {
       const agl = Math.max(0, p.pos.y - m.world.height(p.pos.x, p.pos.z)); E.alt.textContent = Math.round(agl); E.spd.textContent = Math.round(p.vel.length() * 3.6);

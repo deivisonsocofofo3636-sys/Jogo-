@@ -178,8 +178,9 @@ export const MODES = {
   zombie: { id: 'zombie', name: 'Zumbi',           desc: 'Noite na cidade: sobreviva a ondas de zumbis cada vez maiores.', drop: false, zone: false, bots: 0, night: true },
   train:  { id: 'train',  name: 'Campo de treino', desc: 'Alvos, todas as armas e veículos à mão. Sem risco e sem pressa.', drop: false, zone: false, bots: 0, revive: true, infAmmo: true },
   free:   { id: 'free',   name: 'Modo livre',      desc: 'Explore a ilha inteira sem inimigos, com loot e veículos.', drop: false, zone: false, bots: 0, revive: true },
+  war: { id: 'war', name: 'Guerra do Dragão', desc: 'Treino do evento: você e sua equipe contra o dragão na base aérea no meio do oceano.', drop: false, zone: false, bots: 9, ranked: false },
 };
-export const MODE_LIST = ['br', 'squad', 'zombie', 'train', 'free'];
+export const MODE_LIST = ['br', 'squad', 'zombie', 'war', 'train', 'free'];
 
 // Habilidade passiva de cada personagem (índice = id do personagem).
 export const ABILITIES = [

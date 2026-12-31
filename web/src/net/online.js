@@ -13,11 +13,14 @@ import { makeTag } from '../modes.js';
 import { updateWeaponTimers } from '../combat.js';
 import { Audio } from '../audio.js';
 import { clamp } from '../util.js';
+import { DragonMode } from '../dragonmode.js';
+import { OnlineWar } from './onlinewar.js';
 import { WIDS, F, ONLINE_MODES } from './shared.js';
 
 const PLANE_ALT = 430, PLANE_SPEED = 50, PLANE_L = 1100;
 const NAMES = { 1: 'fall', 2: 'chute', 3: 'ground' };
-const CODE = { fall: 1, chute: 2, ground: 3 };
+const CODE = { fall: 1, chute: 2, ground: 3, mount: 5, vehicle: 5 };
+const WAR_MSGS = new Set(['war', 'boss', 'dact', 'daim', 'storm', 'wave', 'mounted', 'unmounted', 'mt', 'mfire', 'mis', 'dhit']);
 const $ = (id) => document.getElementById(id);
 const now = () => performance.now() / 1000;
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -65,6 +68,7 @@ export class OnlineMatch extends Match {
     this.vehicles = []; this.crates = { list: [], nearest: () => null, freeSpot: () => null, update() {}, dispose() {}, populate() {}, startOpen() {} };
     this.grenades = new Grenades(this); this.pc = new PlayerController(this); this.ice = new IceWalls(this); this.blobs = new Blobs(this.scene);
     this.hookCombat();
+    this.dragon = new DragonMode(this); this.war = new OnlineWar(this); this.dragon.war = this.war; // Guerra do Dragão (o servidor decide quando)
     for (const w of msg.walls) this.addWall(w);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 700, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.beam.visible = false; this.scene.add(this.beam);
     this.weather = new Weather(this.scene, this.app.Q.rain || 700); this.weather.set(msg.wx, this.sky); this.wx = this.weather.kind;
@@ -74,6 +78,7 @@ export class OnlineMatch extends Match {
     const st = this.player.state; this.world.labels.visible = st !== 'ground'; this.phase = st === 'ground' ? 'battle' : 'drop';
     if (st === 'plane') { this.hud.setMode('plane'); this.hud.banner('PARTIDA ONLINE', `${this.actors.length} jogadores · marque o pouso no mapa e salte quando quiser`, 4200); }
     else { this.hud.setMode(st === 'ground' ? 'ground' : st === 'chute' ? 'chute' : 'air'); this.pc.camYaw = this.player.yaw; this.hud.banner('DE VOLTA À PARTIDA', 'Conexão recuperada', 2600); }
+    if (msg.war) this.war.handle(msg.war);
   }
 
   makeLogic(msg) {
@@ -111,7 +116,17 @@ export class OnlineMatch extends Match {
   }
 
   hookCombat() {
-    const net = this.net, ice = this.ice, G = this.grenades, pc = this.pc;
+    const net = this.net, G = this.grenades, pc = this.pc;
+    this.hookIce();
+    const throwFrom = G.throwFrom.bind(G), explode = G.explode.bind(G);
+    G.throwFrom = (by, x, y, z, dx, dy, dz, speed) => { const g = throwFrom(by, x, y, z, dx, dy, dz, speed); if (by === this.player) { g.ref = ++this.nadeRef; net.send({ t: 'nade', o: [r2(x), r2(y), r2(z)], d: [r2(dx), r2(dy), r2(dz)], sp: speed, n: g.ref }); } return g; };
+    G.explode = (g) => { if (g.by === this.player && g.ref) net.send({ t: 'boom', n: g.ref, p: [r2(g.x), r2(g.y), r2(g.z)] }); explode(g); };
+    const emote = pc.startEmote.bind(pc);
+    pc.startEmote = (i) => { const r = emote(i); if (r) net.send({ t: 'emote', e: this.player.emote }); return r; };
+  }
+
+  hookIce() {
+    const net = this.net, ice = this.ice;
     ice.hurt = (w, dmg, at) => { this.shotWalls.push(w.id); if (at) this.fx.impact(at.x, at.y, at.z, 0, 0.5, 0, 'ice'); return false; };
     ice.explode = () => {};
     ice.tryBuild = (a, yaw) => {
@@ -122,11 +137,6 @@ export class OnlineMatch extends Match {
       a.items.ice--; a.iceCd = ICE.cd; a.buildT = a.buildDur; a.reloadT = 0;
       net.send({ t: 'ice', x: r2(pl.x), z: r2(pl.z), yaw: r2(pl.yaw), y0: r2(pl.y0) }); return null;
     };
-    const throwFrom = G.throwFrom.bind(G), explode = G.explode.bind(G);
-    G.throwFrom = (by, x, y, z, dx, dy, dz, speed) => { const g = throwFrom(by, x, y, z, dx, dy, dz, speed); if (by === this.player) { g.ref = ++this.nadeRef; net.send({ t: 'nade', o: [r2(x), r2(y), r2(z)], d: [r2(dx), r2(dy), r2(dz)], sp: speed, n: g.ref }); } return g; };
-    G.explode = (g) => { if (g.by === this.player && g.ref) net.send({ t: 'boom', n: g.ref, p: [r2(g.x), r2(g.y), r2(g.z)] }); explode(g); };
-    const emote = pc.startEmote.bind(pc);
-    pc.startEmote = (i) => { const r = emote(i); if (r) net.send({ t: 'emote', e: this.player.emote }); return r; };
   }
 
   onShot(w, ends, ox, oy, oz) {
@@ -150,20 +160,21 @@ export class OnlineMatch extends Match {
   // ---------- mensagens do servidor ----------
   handle(m) {
     const p = this.player;
+    if (WAR_MSGS.has(m.t)) return this.war.handle(m);
     switch (m.t) {
       case 'loot+': for (const it of m.l) this.addLoot(it); return;
       case 'loot-': { const it = this.sids.get(m.l); if (it) { this.sids.delete(m.l); this.loot.remove(it); if (m.by === p.id) Audio.play('pickup'); } return; }
       case 'inv': return this.applyInv(m);
       case 'hp': return this.applyHp(m);
       case 'zone': return this.applyZone(m);
-      case 'die': return this.applyDeath(m);
+      case 'die': return this.war.active ? this.war.onDie(m) : this.applyDeath(m);
       case 'shot': return this.remoteShot(m);
       case 'wall+': return this.addWall(m.w);
       case 'wall': { const w = this.wallById(m.id); if (w) { w.hp = m.hp; w.flash = 0.09; Audio.playAt('icehit', Math.hypot(w.x - p.pos.x, w.z - p.pos.z)); } return; }
       case 'wall-': { const w = this.wallById(m.id); if (w) this.ice.shatter(w); return; }
       case 'nade': { const a = this.byId.get(m.p); if (a) this.grenades.throwFrom(a, m.o[0], m.o[1], m.o[2], m.d[0], m.d[1], m.d[2], m.s); return; }
       case 'emote': { const a = this.byId.get(m.p); if (a && a !== p) { a.emote = m.e; a.emoteT = 0; } return; }
-      case 'pos': p.pos.set(m.p[0], m.p[1], m.p[2]); p.vel.set(0, 0, 0); return;
+      case 'pos': if (this.war.active) return this.war.onPos(m); p.pos.set(m.p[0], m.p[1], m.p[2]); p.vel.set(0, 0, 0); return;
       case 'end': return this.applyEnd(m);
       case 'chat': return this.chatLine(m);
       default:
@@ -191,6 +202,7 @@ export class OnlineMatch extends Match {
   }
 
   applyZone(z, quiet = false) {
+    if (this.war && this.war.active) return; // na guerra não há zona
     const Z = this.zone, was = Z.state, ph = Z.phase;
     Z.phase = Math.min(z.ph, ZONE_PHASES.length - 1); Z.state = z.st; Z.t = z.left; Z.cur = { ...z.cur }; Z.from = { ...z.from }; Z.to = { ...z.to }; Z.dmg = z.dmg; Z.started = z.ph >= 0; Z.apply();
     if (quiet || (was === z.st && ph === Z.phase)) return;
@@ -215,6 +227,7 @@ export class OnlineMatch extends Match {
   applyEnd(m) {
     if (this.result) return; this.result = m;
     const p = this.player; p.kills = m.kills; p.dmgDealt = m.dmg; p.placement = m.place;
+    if (this.war.active && this.war.arena) return; // a guerra mostra o resultado e encerra
     this.pendingEnd = { t: m.win ? 2.5 : 3.2, win: m.win }; if (m.win) this.hud.banner('VITÓRIA!', 'Online', 2500);
   }
   finish(win) { if (this.over) return; this.time = this.result.time; super.finish(win); }
@@ -290,6 +303,7 @@ export class OnlineMatch extends Match {
     if (this.over) { this.postUpdate(Math.min(dt, 0.05)); return; }
     const t = now(); this.time = t + this.offset; const step = Math.min(dt, 0.05);
     this.sky.setTime(this.logic.skyTime(this.time));
+    if (this.war.active) { this.war.update(step); return; }
     if (this.planeActive) this.updatePlane();
     this.pc.update(step);
     const p = this.player;
@@ -301,7 +315,7 @@ export class OnlineMatch extends Match {
       } else this.hud.zoneWarn(false);
     }
     for (const a of this.actors) if (a !== p && a.alive) this.moveRemote(a, step, t);
-    this.zone.update(step); this.grenades.update(step); this.ice.update(step);
+    this.zone.update(step); this.grenades.update(step); this.ice.update(step); this.dragon.update(step);
     this.sendMove(step);
     this.postUpdate(step);
     if (this.pendingEnd) { this.pendingEnd.t -= dt; if (this.pendingEnd.t <= 0) this.finish(this.pendingEnd.win); }
@@ -309,7 +323,8 @@ export class OnlineMatch extends Match {
 
   sendMove(dt) {
     this.sendT -= dt; const p = this.player; if (this.sendT > 0 || !p.alive || !CODE[p.state]) return; this.sendT = 0.1;
-    const f = (p.crouch ? F.crouch : 0) | (p.prone ? F.prone : 0) | (p.reloadT > 0 ? F.reload : 0) | (p.slideT > 0 ? F.slide : 0) | (p.useT > 0 && p.useItem !== 'energy' ? F.heal : 0) | (p.onGround ? 0 : F.air);
+    let f = (p.crouch ? F.crouch : 0) | (p.prone ? F.prone : 0) | (p.reloadT > 0 ? F.reload : 0) | (p.slideT > 0 ? F.slide : 0) | (p.useT > 0 && p.useItem !== 'energy' ? F.heal : 0) | (p.onGround ? 0 : F.air);
+    if (p.dragon) f = (this.dragon.breathing ? F.crouch : 0) | (this.dragon.air ? F.air : 0); // como dragão: fogo e voo
     this.net.send({ t: 'mv', p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], r: r2(p.yaw), pt: r2(p.pitch), s: CODE[p.state], f, v: r2(p.speed), c: p.cur });
   }
 

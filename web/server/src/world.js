@@ -1,6 +1,16 @@
 // Mapa do servidor: relevo, paredes das construções e pontos de loot (exportados do próprio jogo).
 import fs from 'node:fs';
 import { Colliders } from '../../src/colliders.js';
+import { arenaTerrain, arenaBoxes } from '../../src/war/layout.js';
+
+// base aérea da Guerra do Dragão (a mesma planta que o jogo desenha)
+let arena = null;
+export function arenaColliders() {
+  if (!arena) { arena = new Colliders(arenaTerrain); for (const b of arenaBoxes()) arena.addBox(b[0], b[1], b[2], b[3], b[4], b[5]); }
+  return ownColliders(arena);
+}
+// cada partida tem os próprios colisores móveis (paredes de gelo); a grade fixa é reaproveitada
+function ownColliders(base) { const c = Object.create(base); c.dyn = []; c.hitDyn = null; Object.defineProperty(c, 'stamp', { get: () => base.stamp, set: (v) => { base.stamp = v; } }); return c; }
 
 export function loadWorld(path) {
   const d = JSON.parse(fs.readFileSync(path, 'utf8'));
@@ -20,6 +30,6 @@ export function loadWorld(path) {
   // cada partida tem seu próprio conjunto de colisores (as paredes de gelo são por partida); a grade fixa é reaproveitada
   const base = new Colliders(terrain);
   for (const b of boxes) base.addBox(b[0], b[1], b[2], b[3], b[4], b[5]);
-  const colliders = () => { const c = Object.create(base); c.dyn = []; c.hitDyn = null; Object.defineProperty(c, 'stamp', { get: () => base.stamp, set: (v) => { base.stamp = v; } }); return c; };
+  const colliders = () => ownColliders(base);
   return { terrain, colliders, loot, height: (x, z) => terrain.getHeight(x, z) };
 }

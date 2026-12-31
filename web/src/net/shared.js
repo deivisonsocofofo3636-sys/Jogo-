@@ -1,8 +1,8 @@
 // Protocolo do multiplayer: usado pelo jogo e pelo servidor (sem Three.js nem DOM).
-export const PROTO = 1;
+export const PROTO = 2;
 export const MAX_PLAYERS = 50;
 export const ONLINE_MODES = { solo: { id: 'solo', name: 'Solo', team: 1 }, duo: { id: 'duo', name: 'Duplas', team: 2 }, squad: { id: 'squad', name: 'Esquadrão', team: 4 } };
-export const STATES = ['plane', 'fall', 'chute', 'ground', 'dead'];
+export const STATES = ['plane', 'fall', 'chute', 'ground', 'dead', 'mount']; // 'mount' = torreta, caça ou jipe na Guerra do Dragão
 export const WIDS = ['viper', 'zumbido', 'aurora', 'trovao', 'pioneiro', 'corvo', 'ceifador', 'falcao'];
 export const F = { crouch: 1, prone: 2, reload: 4, slide: 8, heal: 16, air: 32, away: 64 };
 

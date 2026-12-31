@@ -168,7 +168,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 #joyBase{position:absolute;left:calc(var(--s) + 6vh);bottom:calc(10vh + var(--safe-b));width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);opacity:.35;transition:opacity .2s;pointer-events:none!important}
 #joyKnob{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.4);border:2px solid rgba(255,255,255,.6)}
 .g{position:absolute;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
-.g-all,#hud.m-ground .g-ground,#hud.m-vehicle .g-vehicle,#hud.m-plane .g-plane,#hud.m-air .g-air,#hud.m-chute .g-air{opacity:1;visibility:visible}
+.g-all,#hud.m-ground .g-ground,#hud.m-vehicle .g-vehicle,#hud.m-plane .g-plane,#hud.m-air .g-air,#hud.m-chute .g-air,#hud.m-mount .g-mount{opacity:1;visibility:visible}
 #hud.m-dead .g-all{opacity:.0}
 #hud.m-dead #fps{opacity:1}
 .topleft{left:var(--s);top:calc(10px + var(--safe-t));display:flex;flex-direction:column;gap:6px;align-items:flex-start}
@@ -1062,3 +1062,39 @@ html.kbm #hud .btns.dbtns{display:none!important}
 #dmarks i::before{content:'';position:absolute;inset:2px;background:#ff3b30;border:1.5px solid #fff;transform:rotate(45deg)}
 #dmarks b{position:absolute;left:50%;top:13px;transform:translateX(-50%);font:800 9px system-ui;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;font-style:normal}
 #hud[data-cine] #dmarks{display:none}
+
+/* ---- v0.14.0: Guerra do Dragão (só vale enquanto o evento está ligado) ---- */
+#hud.m-mount #slots,#hud.m-mount #armor,#hud.m-mount #emotes,#hud.m-mount #vitals .en{display:none}
+#hud[data-mount=turret] .tb.wmis{display:none}
+.mbtns .tb.wmis{right:calc(var(--safe-r) + 3vw + 3vh);bottom:calc(33vh + var(--safe-b));width:16vh;height:16vh;font-weight:900;font-size:11px;letter-spacing:.06em;text-shadow:0 1px 3px #000;border-color:rgba(120,220,255,.95);background:rgba(20,90,140,.45)}
+.mbtns .tb.wmis span{position:relative;pointer-events:none}
+.dbtns .tb.d-storm,.dbtns .tb.d-wave{display:none}
+#hud[data-war] .dbtns .tb.d-storm,#hud[data-war] .dbtns .tb.d-wave{display:grid}
+.tb.d-storm{right:calc(var(--safe-r) + 3vw + 17vh);bottom:calc(43vh + var(--safe-b));width:13vh;height:13vh;border-color:rgba(255,235,110,.95);background:rgba(120,100,10,.45)}
+.tb.d-wave{right:calc(var(--safe-r) + 3vw + 37vh);bottom:calc(21vh + var(--safe-b));width:13vh;height:13vh;border-color:rgba(90,200,255,.95);background:rgba(10,80,140,.45)}
+/* barra gigante do chefe no lugar da bússola */
+#hud[data-war] #compwrap{display:none}
+#hud[data-war] #bossbar{top:calc(62px + var(--safe-t));width:min(640px,56vw)}
+#hud[data-war] #bossbar b{font-size:13px;letter-spacing:.14em}
+#hud[data-war] #bossbar div{height:15px;border:2px solid rgba(255,190,90,.85);box-shadow:0 0 14px rgba(255,70,30,.55)}
+#hud[data-war] #banner{top:39vh}
+/* chegada cinematográfica: a HUD sai da frente */
+#hud[data-war][data-cine] #bossbar,#hud[data-war][data-cine] .topcenter,#hud[data-war][data-cine] .topleft,#hud[data-war][data-cine] .botcenter,#hud[data-war][data-cine] #cross,#hud[data-war][data-cine] #prompt,#hud[data-war][data-cine] #feed,#hud[data-war][data-cine] #emotes,#hud[data-war][data-cine] #touch{visibility:hidden!important}
+#hud #warfx{position:fixed;inset:0;pointer-events:none!important;z-index:20}
+#hud #warfx *{pointer-events:none!important}
+#warfx .wfade{position:absolute;inset:0;background:#02060b;opacity:0;transition:opacity .7s}
+#warfx .wfade.on{opacity:1}
+#warfx .wbar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .6s}
+#warfx .wbar.top{top:0;transform:translateY(-100%)}
+#warfx .wbar.bot{bottom:0;transform:translateY(100%)}
+#warfx.cine .wbar{transform:none}
+#warfx .wtitle{position:absolute;left:0;right:0;bottom:17vh;text-align:center;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s;text-shadow:0 3px 14px #000,0 0 4px #000}
+#warfx .wtitle.on{opacity:1;transform:none}
+#warfx .wtitle b{display:block;font-size:clamp(24px,8.5vh,58px);font-weight:900;letter-spacing:.1em;color:#ffd27a}
+#warfx .wtitle small{display:block;font-size:clamp(12px,3.4vh,20px);font-weight:800;letter-spacing:.06em;color:#fff}
+#hud #warfx .wskip{position:absolute;right:calc(var(--safe-r) + 14px);bottom:calc(2vh + var(--safe-b));display:none;pointer-events:auto!important;background:rgba(14,18,24,.7);border:1px solid rgba(255,255,255,.45);border-radius:18px;color:#fff;font-weight:900;font-size:12px;letter-spacing:.08em;padding:7px 14px}
+#hud #warfx.cine .wskip{display:block}
+#warfx .wwarn{position:absolute;left:50%;top:30vh;transform:translateX(-50%);white-space:nowrap;font-size:clamp(11px,3.2vh,18px);font-weight:900;letter-spacing:.08em;color:#fff;background:rgba(170,20,20,.82);border:2px solid #ffb0a0;border-radius:8px;padding:6px 14px;opacity:0;transition:opacity .2s}
+#warfx .wwarn.on{opacity:1}
+
+html.online #warfx .wskip { display: none; }

@@ -42,25 +42,26 @@ export function shoot(match, a, ox, oy, oz, dirx, diry, dirz, aimMul = 1) {
   // espalhamento: parado/agachado melhora, correndo piora
   let spread = d.spread * aimMul; if (att.sight) spread *= 0.78; if (a.prone) spread *= 0.5; else if (a.crouch) spread *= 0.65; if (a.speed > 5.5) spread *= 1.6; else if (a.speed > 0.5) spread *= 1.2; if (!a.onGround) spread *= 2.5; if (a.ab && a.ab.spread) spread *= a.ab.spread;
   a.char.muzzleWorld(_mz); if (a.state !== 'ground') _mz.set(a.pos.x, a.eyeY, a.pos.z);
+  const range = match.war && match.war.active ? Math.max(d.range, 520) : d.range; // a base é aberta e o alvo é gigante
   let hitMsg = null; const ends = match.onShot && a.isPlayer ? [] : null;
   for (let p = 0; p < d.pellets; p++) {
     _d.set(dirx + (Math.random() - 0.5) * 2 * spread, diry + (Math.random() - 0.5) * 2 * spread, dirz + (Math.random() - 0.5) * 2 * spread).normalize();
     // ajuda de mira (jogador, toque): puxa levemente para o inimigo mais próximo do centro
     if (a.isPlayer && match.aimAssist) match.assistDir(a, ox, oy, oz, _d);
-    const tw = match.world.col.raycast(ox, oy, oz, _d.x, _d.y, _d.z, d.range), wall = match.world.col.hitDyn && match.world.col.hitDyn.wall;
-    const h = rayActors(match, a, ox, oy, oz, _d.x, _d.y, _d.z, Math.min(tw, d.range));
+    const tw = match.world.col.raycast(ox, oy, oz, _d.x, _d.y, _d.z, range), wall = match.world.col.hitDyn && match.world.col.hitDyn.wall;
+    const h = rayActors(match, a, ox, oy, oz, _d.x, _d.y, _d.z, Math.min(tw, range));
     const t = h.actor ? h.t : tw;
     _end.set(ox + _d.x * t, oy + _d.y * t, oz + _d.z * t); if (ends && ends.length < 4) ends.push([+_end.x.toFixed(1), +_end.y.toFixed(1), +_end.z.toFixed(1)]);
     if (p < 3 || d.pellets === 1) match.fx.tracer(_mz, _end);
     if (h.actor) {
-      const fall = d.pellets > 1 ? Math.max(0.15, 1 - t / d.range) : 1 - 0.3 * Math.min(1, t / d.range);
+      const fall = d.pellets > 1 ? Math.max(0.15, 1 - t / range) : 1 - 0.3 * Math.min(1, t / range);
       const dmg = d.dmg * fall * (h.head ? 2.0 : 1) * (silent ? 0.92 : 1);
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x, 0.3, -_d.z, 'blood');
       const done = h.actor.hurt(match, dmg, a, h.head, d.name);
       a.dmgDealt += done; hitMsg = hitMsg ? { head: hitMsg.head || h.head, kill: hitMsg.kill || !h.actor.alive, dmg: hitMsg.dmg + done } : { head: h.head, kill: !h.actor.alive, dmg: done };
     } else if (wall && t >= tw - 1e-4) { // a parede de gelo absorve o tiro
       match.ice.hurt(wall, d.dmg * (silent ? 0.92 : 1), _end);
-    } else if (t < d.range - 0.5) {
+    } else if (t < range - 0.5) {
       const ty = match.world.height(_end.x, _end.z), onGround = Math.abs(_end.y - ty) < 0.8;
       match.fx.impact(_end.x, _end.y, _end.z, -_d.x * 0.5, 0.8, -_d.z * 0.5, onGround ? 'dirt' : 'metal');
     }

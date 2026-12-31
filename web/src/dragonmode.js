@@ -9,10 +9,11 @@ import { Audio } from './audio.js';
 import { Input } from './input.js';
 import { SAVE } from './storage.js';
 import { MAP } from './config.js';
+import { WAR, STORM, WAVE, DRAGON_K, AREA_K, SPOT, ATK } from './war/layout.js';
 import { clamp, TAU } from './util.js';
 
-export const DRAGON = { name: 'Dragão de Três Cabeças', x: -717, z: 391, radius: 70, chance: 0.001, scale: 62, walk: 38, run: 74, fly: 105, ceil: 170 };
-const S = DRAGON.scale, FIRE_MAX = 5, CD = { bite: 2, tail: 5, roar: 12 }, DUR = { bite: 1.5, tail: 1.8, roar: 2.5, jump: 0.9, land: 1.1 };
+export const DRAGON = { name: 'Dragão de Três Cabeças', ...SPOT, scale: 62, walk: 38, run: 74, fly: 105, ceil: 170 };
+const S = DRAGON.scale, FIRE_MAX = ATK.breath.max, CD = ATK.cd, DUR = ATK.dur;
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const rnd = (a) => (Math.random() - 0.5) * a;
@@ -73,20 +74,25 @@ function shadowDisc() {
 
 export class DragonMode {
   constructor(match) {
-    this.m = match; this.state = 'sleep'; this.armed = true; this.t = 0; this.sparks = new Sparks(match.scene);
+    this.m = match; this.war = null; this.owner = null; this.remote = false; this.netAim = null; this.brain = null; this.view = null; this.holding = false; this.state = 'sleep'; this.armed = true; this.t = 0; this.sparks = new Sparks(match.scene);
     this.model = new DragonModel(); const r = this.model.root; match.scene.add(r);
     r.position.set(0, -900, 0); r.scale.setScalar(S); this.warm = true; // visível e escondido sob o mapa só para o primeiro desenho (compila os shaders)
     this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0; this.vel = new THREE.Vector3(); this.turnRate = 0; this.vy = 0; this.air = false; this.stamina = 1;
     this.act = null; this.at = 0; this.hitDone = false; this.cd = { bite: 0, tail: 0, roar: 0 }; this.heat = FIRE_MAX; this.hot = false; this.firing = 0; this.fireTick = 0; this.aim = new THREE.Vector3(); this.stepSnd = 0; this.roarIdle = 14;
     this.rings = [0, 1, 2].map(() => { const o = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); o.visible = false; o.renderOrder = 6; match.scene.add(o); return { o, t: 0, dur: 1, R: 1 }; });
     this.shadow = shadowDisc(); match.scene.add(this.shadow);
-    this.bar = document.getElementById('bossbar'); this.btn = {}; for (const k of ['dFire', 'dBite', 'dTail', 'dRoar', 'dFly']) this.btn[k] = document.querySelector(`#hud [data-act="${k}"]`);
+    this.bar = document.getElementById('bossbar'); this.btn = {}; for (const k of ['dFire', 'dBite', 'dTail', 'dRoar', 'dFly', 'dStorm', 'dWave']) this.btn[k] = document.querySelector(`#hud [data-act="${k}"]`);
     // marcadores de inimigos: lá de cima uma pessoa vira um pontinho
     this.marks = document.createElement('div'); this.marks.id = 'dmarks'; this.markList = Array.from({ length: 12 }, () => { const e = document.createElement('i'); e.appendChild(document.createElement('b')); e.hidden = true; this.marks.appendChild(e); return e; });
     if (match.hud.root) match.hud.root.appendChild(this.marks);
   }
 
-  get ownsCamera() { const s = this.state; return s === 'rise' || s === 'merge' || s === 'grow' || s === 'on' || (s === 'dead' && !this.m.spectate); }
+  // quem é o dragão: o jogador (easter egg) ou o boneco do treino do evento
+  get p() { return this.owner || this.m.player; }
+  get local() { return !this.owner || this.owner.isPlayer; }
+  get inWar() { const w = this.war; return !!(w && w.active && w.phase !== 'transform'); }
+  get ownsCamera() { const s = this.state; if (!this.local) return this.remote && (s === 'rise' || s === 'merge' || s === 'grow'); // online: os outros assistem ao surgimento
+    return s === 'rise' || s === 'merge' || s === 'grow' || s === 'on' || (s === 'dead' && !this.m.spectate); }
   // lá de cima se enxerga longe: a neblina recua enquanto a câmera é do dragão
   get farView() { return this.ownsCamera; }
   // chão sob o corpo (média de uma área larga, para não tremer em cada barranco)
@@ -94,6 +100,7 @@ export class DragonMode {
 
   // ---------- o segredo ----------
   watch() {
+    if (this.m.online) return; // online: quem sorteia é o servidor
     const p = this.m.player; if (!p.alive || p.state === 'plane') return;
     const d = Math.hypot(p.pos.x - DRAGON.x, p.pos.z - DRAGON.z);
     if (d > DRAGON.radius + 50) this.armed = true;
@@ -107,9 +114,11 @@ export class DragonMode {
   // ---------- transformação ----------
   start() {
     if (this.state !== 'sleep') return;
-    const m = this.m, p = m.player; if (p.vehicle) m.leaveVehicle(p);
-    p.morph = true; p.cancelUse(); p.emote = null; p.reloadT = 0; p.slideT = 0; p.setStance('stand'); p.vel.set(0, 0, 0); p.speed = 0; m.pc.scoped = false; m.pc.prompt = null; Input.clearPressed();
-    m.hud.toggleEmotes(false); m.hud.root.dataset.dragon = '1'; m.hud.root.dataset.cine = '1';
+    const m = this.m, p = this.p; if (p.vehicle) m.leaveVehicle(p);
+    if (this.war) this.war.hold(); // no Battle Royale e no Esquadrão isto abre a Guerra do Dragão
+    p.morph = true; p.cancelUse(); p.emote = null; p.reloadT = 0; p.slideT = 0; p.setStance('stand'); p.vel.set(0, 0, 0); p.speed = 0; Input.clearPressed();
+    if (this.local) { m.pc.scoped = false; m.pc.prompt = null; m.hud.root.dataset.dragon = '1'; }
+    m.hud.toggleEmotes(false); m.hud.root.dataset.cine = '1';
     const l = Math.hypot(DRAGON.x, DRAGON.z) || 1, ux = DRAGON.x / l, uz = DRAGON.z / l; // o mar fica para fora da ilha
     const x = p.pos.x + ux * 390, z = p.pos.z + uz * 390; // bem longe da praia: ele é enorme
     this.sea = new THREE.Vector3(x, -5, z); this.seaYaw = Math.atan2(x - p.pos.x, z - p.pos.z); // de frente para o jogador
@@ -138,7 +147,7 @@ export class DragonMode {
   }
 
   cine(dt) {
-    const m = this.m, p = m.player, r = this.model.root, t = (this.t += dt); this.sparks.mat.uniforms.uScale.value = m.fx.mat.uniforms.uScale.value;
+    const m = this.m, p = this.p, r = this.model.root, t = (this.t += dt); this.sparks.mat.uniforms.uScale.value = m.fx.mat.uniforms.uScale.value;
     p.pos.copy(this.home); p.vel.set(0, 0, 0);
     if (this.state === 'rise') {
       const k = ease(t / 3.2); r.position.y = -230 + 225 * k;
@@ -155,7 +164,7 @@ export class DragonMode {
       // fluxo de energia do dragão para o jogador
       for (let i = 0; i < 7; i++) { const s = r.scale.x * 5, x = r.position.x + rnd(s), y = r.position.y + Math.random() * s * 0.6, z = r.position.z + rnd(s), T = 0.6; this.sparks.emit(x, y, z, (this.home.x - x) / T, (this.home.y + 3 - y) / T, (this.home.z - z) / T, T, 9 * (1 - u) + 2, 0.8, ENERGY); }
       this.swirl(this.home.x, this.home.y, this.home.z, 1.6 + u * 2, 5, 0.8);
-      if (t >= 2.4) { this.state = 'grow'; this.t = 0; p.dragon = true; this.roared = false; this.yaw = this.endYaw; this.pos.copy(this.home); r.visible = true; m.fx.explosion(this.home.x, this.home.y + 2, this.home.z); this.sound('boom', 1); this.shake(1); m.pc.camYaw = this.endYaw; m.pc.camPitch = -0.22; }
+      if (t >= 2.4) { this.state = 'grow'; this.t = 0; p.dragon = true; this.roared = false; this.yaw = this.endYaw; this.pos.copy(this.home); r.visible = true; m.fx.explosion(this.home.x, this.home.y + 2, this.home.z); this.sound('boom', 1); this.shake(1); if (this.local) { m.pc.camYaw = this.endYaw; m.pc.camPitch = -0.22; } }
     } else {
       const u = t / 4; this.pos.copy(this.home); this.pos.y = this.height(this.home.x, this.home.z);
       r.position.copy(this.pos); r.rotation.y = this.yaw; const g = ease(u / 0.7); r.scale.setScalar(S * (0.03 + 0.97 * g + Math.sin(g * Math.PI) * g * 0.08)); this.glow(1 - ease(u));
@@ -168,36 +177,52 @@ export class DragonMode {
   }
 
   ready() {
-    const m = this.m, p = m.player; this.state = 'on'; this.t = 0; p.morph = false; p.hp = 100; p.energy = 100; p.pos.copy(this.pos); p.yaw = this.yaw; p.onGround = true; this.glow(0);
+    const m = this.m, p = this.p; this.state = 'on'; this.t = 0; p.morph = false; p.hp = 100; p.energy = 100; p.pos.copy(this.pos); p.yaw = this.yaw; p.onGround = true; this.glow(0);
+    if (this.remote) return; // online, assistindo: a guerra segue pelo servidor
     delete m.hud.root.dataset.cine; m.hud.setMode('ground'); Input.reset(); this.cd.roar = 4;
+    if (this.war && this.war.start()) return; // evento: daqui em diante a guerra manda
     m.hud.banner('VOCÊ É O DRAGÃO', Input.kbm ? 'Mouse: fogo · E: morder · R: cauda · Q: rugir · Espaço: voar' : 'Cuspa fogo, morda, use a cauda, ruja e voe', 4600);
     if (this.bar) { this.bar.classList.add('on'); m.hud.root.dataset.boss = '1'; }
   }
 
   // ---------- controle ----------
-  control(dt) {
-    const m = this.m, p = m.player, pc = m.pc, I = Input;
-    if (this.state !== 'on') { I.consumeLook(); return; }
+  // o que o jogador está pedindo (mesmo formato que o cérebro do treino devolve)
+  readInput(dt) {
+    const m = this.m, pc = m.pc, I = Input;
     pc.look(dt); pc.camPitch = clamp(pc.camPitch, -0.95, 0.4);
     const hit = (a, b) => { const x = I.pressed(a), y = b ? I.pressed(b) : false; return x || y; };
-    if (hit('dBite', 'interact')) this.action('bite');
-    if (hit('dTail', 'reload')) this.action('tail');
-    const r1 = hit('dRoar', 'heal'), r2 = I.pressed('emote'); if (r1 || r2) this.action('roar');
+    const war = this.inWar, out = { yaw: pc.camYaw, pitch: pc.camPitch, mx: I.mx, my: I.my, sprint: I.sprinting, fire: !!(I.held.fire || I.held.dFire), holdFly: !!(I.keys.Space || I.held.dFly) };
+    out.bite = hit('dBite', 'interact'); out.tail = hit('dTail', 'reload');
+    const r1 = hit('dRoar', 'heal'), r2 = I.pressed('emote'); out.roar = r1 || r2;
+    out.storm = war && hit('dStorm', 'slot0'); out.wave = war && hit('dWave', 'slot1');
     for (const k of ['crouch', 'prone', 'ice', 'throwNade', 'slot0', 'slot1', 'useBandage', 'useMedkit', 'useEnergy', 'vehicle', 'shoulder']) I.pressed(k);
-    const jump = hit('jump', 'dFly');
-    if (jump && !this.air && !this.act && this.stamina > 0.25) { this.action('jump'); }
+    out.jump = hit('jump', 'dFly');
+    return out;
+  }
+  control(dt) {
+    const p = this.p, pc = this.m.pc;
+    if (this.remote) { this.follow(dt); return; }
+    if (this.state !== 'on') { if (this.local) Input.consumeLook(); return; }
+    const inp = this.local ? this.readInput(dt) : this.brain.think(dt);
+    this.view = inp; this.holding = inp.holdFly;
+    if (inp.bite) this.action('bite');
+    if (inp.tail) this.action('tail');
+    if (inp.roar) this.action('roar');
+    if (inp.storm) { if (this.war.cd.storm > 0) this.m.hud.toast('Tempestade recarregando'); else { this.findAim(); this.war.castStorm(this.aim.x, this.aim.z); } }
+    if (inp.wave) { if (this.war.cd.wave > 0) this.m.hud.toast('Onda recarregando'); else this.war.castWave(inp.yaw); }
+    if (inp.jump && !this.air && !this.act && this.stamina > 0.25) { this.action('jump'); }
 
-    const wantFire = (I.held.fire || I.held.dFire) && !this.hot && this.act !== 'tail' && this.act !== 'roar' && this.act !== 'bite';
+    const wantFire = inp.fire && !this.hot && this.act !== 'tail' && this.act !== 'roar' && this.act !== 'bite';
     this.firing += ((wantFire ? 1 : 0) - this.firing) * Math.min(1, dt * 7); this.breathing = wantFire;
 
     // direção e velocidade
-    const fx = -Math.sin(pc.camYaw), fz = -Math.cos(pc.camYaw), rx = Math.cos(pc.camYaw), rz = -Math.sin(pc.camYaw);
-    const mag = Math.min(1, Math.hypot(I.mx, I.my)), dx = fx * I.my + rx * I.mx, dz = fz * I.my + rz * I.mx;
-    const running = mag > 0.1 && I.sprinting && I.my > 0.2 && !wantFire;
+    const fx = -Math.sin(inp.yaw), fz = -Math.cos(inp.yaw), rx = Math.cos(inp.yaw), rz = -Math.sin(inp.yaw);
+    const mag = Math.min(1, Math.hypot(inp.mx, inp.my)), dx = fx * inp.my + rx * inp.mx, dz = fz * inp.my + rz * inp.mx;
+    const running = mag > 0.1 && inp.sprint && inp.my > 0.2 && !wantFire;
     let sp = mag < 0.08 ? 0 : (running ? DRAGON.run : DRAGON.walk * Math.max(0.45, mag));
     if (this.air) sp = mag < 0.08 ? 14 : DRAGON.fly * Math.max(0.5, mag);
     if (wantFire) sp *= 0.6; if (this.act === 'bite') sp *= 0.5; if (this.act === 'tail') sp *= 0.3; if (this.act === 'roar' || this.act === 'land') sp = 0;
-    const want = wantFire ? pc.camYaw : mag >= 0.08 ? Math.atan2(-dx, -dz) : null, prevYaw = this.yaw;
+    const want = wantFire ? inp.yaw : mag >= 0.08 ? Math.atan2(-dx, -dz) : null, prevYaw = this.yaw;
     if (want != null) { const d = angle(want - this.yaw), rate = (this.air ? 1.8 : 1.4) * dt; this.yaw += clamp(d, -rate, rate); }
     this.turnRate += (angle(this.yaw - prevYaw) / Math.max(dt, 1e-3) - this.turnRate) * Math.min(1, dt * 6);
     // mirando, pode andar de lado; senão vai para onde o corpo aponta
@@ -209,11 +234,11 @@ export class DragonMode {
     const acc = Math.min(1, dt * (this.air ? 2 : 3)); this.vel.x += (tx - this.vel.x) * acc; this.vel.z += (tz - this.vel.z) * acc;
     if (this.act === 'bite' && this.at > 0.4 && this.at < 0.65) { this.pos.x -= Math.sin(this.yaw) * 60 * dt; this.pos.z -= Math.cos(this.yaw) * 60 * dt; } // bote
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
-    const R = Math.hypot(this.pos.x, this.pos.z), lim = MAP.playR - 20; if (R > lim) { this.pos.x *= lim / R; this.pos.z *= lim / R; }
+    const R = Math.hypot(this.pos.x, this.pos.z), lim = this.inWar ? WAR.LIMIT : MAP.playR - 20; if (R > lim) { this.pos.x *= lim / R; this.pos.z *= lim / R; }
     this.speed = Math.hypot(this.vel.x, this.vel.z);
 
     // altura: chão, pulo e voo
-    const h = this.height(this.pos.x, this.pos.z), holding = !!(I.keys.Space || I.held.dFly);
+    const h = this.height(this.pos.x, this.pos.z), holding = this.holding;
     if (this.air) {
       const alt = this.pos.y - h;
       if (holding && this.stamina > 0) { this.stamina = Math.max(0, this.stamina - dt / 11); this.vy += ((alt < DRAGON.ceil ? 45 : 0) - this.vy) * Math.min(1, dt * 2.5); }
@@ -227,6 +252,33 @@ export class DragonMode {
     p.pos.copy(this.pos); p.yaw = this.yaw; p.pitch = 0; p.vel.set(this.vel.x, 0, this.vel.z); p.speed = this.speed; p.onGround = !this.air;
   }
 
+  // online: o dragão de outro jogador só acompanha o que o servidor repassa
+  puppet(actor) { this.owner = actor; this.remote = true; this.netAim = null; }
+  follow(dt) {
+    const p = this.p, n = p.net; if (this.state !== 'on' || !n) return;
+    const age = Math.min(performance.now() / 1000 - n.at, 0.25), k = 1 - Math.exp(-dt * 10);
+    const tx = n.x + n.vx * age, ty = n.y, tz = n.z + n.vz * age;
+    if (Math.hypot(tx - this.pos.x, tz - this.pos.z) > 40) this.pos.set(tx, ty, tz); else { this.pos.x += (tx - this.pos.x) * k; this.pos.y += (ty - this.pos.y) * k; this.pos.z += (tz - this.pos.z) * k; }
+    const prev = this.yaw; this.yaw += angle(n.yaw - this.yaw) * k;
+    this.turnRate += (angle(this.yaw - prev) / Math.max(dt, 1e-3) - this.turnRate) * Math.min(1, dt * 6);
+    this.vel.set(n.vx, 0, n.vz); this.speed = age < 0.24 ? Math.hypot(n.vx, n.vz) : 0;
+    this.air = !!(n.fl & 32); this.vy = this.air ? n.vy : 0;
+    const fire = !!(n.fl & 1) && !!this.netAim; this.breathing = fire && !this.hot; this.firing += ((this.breathing ? 1 : 0) - this.firing) * Math.min(1, dt * 7);
+    if (this.netAim) this.aim.lerp(this.netAim, Math.min(1, dt * 12));
+    p.pos.copy(this.pos); p.yaw = this.yaw; p.speed = this.speed; p.vel.copy(this.vel); p.onGround = !this.air;
+  }
+
+  // pula a cena: já é o dragão (quem está atrasado ou voltou para a partida)
+  become() {
+    const p = this.p; this.state = 'on'; this.warm = false; this.t = 0; this.act = null; p.dragon = true; p.morph = false; this.glow(0);
+    const r = this.model.root; r.visible = true; r.scale.setScalar(S);
+    if (this.local) { const d = this.m.hud.root.dataset; d.dragon = '1'; delete d.cine; this.m.hud.setMode('ground'); Input.reset(); }
+  }
+  remoteAct(name) {
+    if (name === 'land') { this.land(this.height(this.pos.x, this.pos.z)); return; }
+    this.act = name; this.at = 0; this.hitDone = false; this.sound(name === 'bite' ? 'bite' : name === 'roar' ? 'roar' : 'flap', 1);
+  }
+
   action(name) {
     if (name !== 'jump' && (this.act === 'roar' || this.act === 'tail' || (this.air && name === 'tail'))) return false;
     if (CD[name] && (this.cd[name] > 0 || (this.act && this.act !== 'land'))) return false;
@@ -236,21 +288,24 @@ export class DragonMode {
   }
   land(h) {
     this.air = false; this.pos.y = h; this.vy = 0; this.act = 'land'; this.at = 0;
-    const m = this.m; this.ring(this.pos.x, h + 3, this.pos.z, 280, 1.1); this.sound('boom', 1); this.shake(1.3);
+    const m = this.m; this.ring(this.pos.x, h + 3, this.pos.z, 280 * this.wr('land'), 1.1); this.sound('boom', 1); this.shake(1.3);
     for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU; this.cloud(this.pos.x + Math.cos(a) * 75, this.pos.z + Math.sin(a) * 75, 3, 30, 28, 30); }
     if (m.ice) m.ice.explode(this.pos.x, h + 2, this.pos.z, 150, 600);
-    this.area(this.pos.x, this.pos.z, 170, 85, 'Pisão do dragão', 40);
+    this.area(this.pos.x, this.pos.z, 170 * this.wr('land'), 85, 'Pisão do dragão', 40);
   }
 
   // ---------- dano ----------
-  enemies(fn) { const p = this.m.player; for (const a of this.m.actors) if (a.alive && a !== p && a.team !== p.team && (a.state === 'ground' || a.state === 'vehicle')) fn(a); }
+  wr(k) { return this.inWar ? AREA_K[k] : 1; } // alcance dos golpes em área
+  enemies(fn) { const p = this.p; for (const a of this.m.actors) if (a.alive && !a.gone && a !== p && a.team !== p.team && (a.state === 'ground' || a.state === 'vehicle' || a.state === 'mount')) fn(a); }
   hurt(a, dmg, name) {
-    const m = this.m, p = m.player, done = a.hurt(m, dmg, p, false, name); if (!done) return 0;
+    const m = this.m, p = this.p; if (this.inWar) dmg *= DRAGON_K; // na guerra o golpe é mais fraco: os combatentes têm de ter chance
+    const done = a.hurt(m, dmg, p, false, name); if (!done) return 0;
     p.dmgDealt += Math.min(done, dmg); this.sum += done; this.killed = this.killed || !a.alive; return done;
   }
   burstStart() { this.sum = 0; this.killed = false; }
-  burstEnd() { if (this.sum > 0) this.m.hitMarker({ head: false, kill: this.killed, dmg: this.sum }); }
+  burstEnd() { if (this.sum > 0 && this.local) this.m.hitMarker({ head: false, kill: this.killed, dmg: this.sum }); }
   push(a, x, z, dist) {
+    if (this.m.online) return; // online: o empurrão é do servidor
     if (a.state !== 'ground' || a.isDummy || !a.alive) return;
     const W = this.m.world, dx = a.pos.x - x, dz = a.pos.z - z, l = Math.hypot(dx, dz) || 1, q = { x: a.pos.x + (dx / l) * dist, z: a.pos.z + (dz / l) * dist };
     if (W.height(q.x, q.z) < 0.3) return; // não joga ninguém no mar
@@ -259,43 +314,44 @@ export class DragonMode {
   }
   area(x, z, radius, dmg, name, knock = 0) {
     this.burstStart();
-    this.enemies((a) => { const d = Math.hypot(a.pos.x - x, a.pos.z - z); if (d >= radius || a.pos.y - this.m.world.height(a.pos.x, a.pos.z) > 9) return; this.hurt(a, dmg * (1 - (d / radius) * 0.4), name); if (knock) this.push(a, x, z, knock * (1 - (d / radius) * 0.6)); });
+    this.enemies((a) => { const d = Math.hypot(a.pos.x - x, a.pos.z - z); if (d >= radius || (a.state === 'mount' ? a.pos.y - this.pos.y > 220 : a.pos.y - this.m.world.height(a.pos.x, a.pos.z) > 9)) return; this.hurt(a, dmg * (1 - (d / radius) * 0.4), name); if (knock) this.push(a, x, z, knock * (1 - (d / radius) * 0.6)); });
     this.burstEnd();
   }
 
   // alvo do fogo: centro da tela, com ajuda de mira para inimigos próximos dele
   findAim() {
-    const m = this.m, pc = m.pc, cp = Math.cos(pc.camPitch), dir = _f.set(-Math.sin(pc.camYaw) * cp, Math.sin(pc.camPitch), -Math.cos(pc.camYaw) * cp), o = this.pivot || this.pos;
+    if (this.remote) return this.aim; // a mira vem de quem controla
+    const m = this.m, V = this.view || { yaw: this.yaw, pitch: -0.2 }, cp = Math.cos(V.pitch), dir = _f.set(-Math.sin(V.yaw) * cp, Math.sin(V.pitch), -Math.cos(V.yaw) * cp), o = this.local ? this.pivot || this.pos : _b.set(this.pos.x, this.pos.y + 150, this.pos.z);
     let best = null, bc = 1e9; const up = Math.asin(clamp(dir.y, -1, 1));
     this.enemies((a) => {
       const x = a.pos.x - o.x, z = a.pos.z - o.z, flat = Math.hypot(x, z); if (flat > 750 || flat < 20) return;
-      const side = Math.abs(angle(Math.atan2(-x, -z) - pc.camYaw)), tilt = Math.abs(Math.atan2(a.pos.y + 1 - o.y, flat) - up); if (side > 0.14 || tilt > 0.22) return;
+      const side = Math.abs(angle(Math.atan2(-x, -z) - V.yaw)), tilt = Math.abs(Math.atan2(a.pos.y + 1 - o.y, flat) - up); if (side > 0.14 || tilt > 0.22) return;
       const c = side + tilt * 0.4; if (c < bc) { bc = c; best = a; }
     });
     if (best) return this.aim.set(best.pos.x, best.pos.y + 0.9, best.pos.z);
-    const t = Math.min(850, m.world.col.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 850)), h = rayActors(m, m.player, o.x, o.y, o.z, dir.x, dir.y, dir.z, t);
+    const t = Math.min(850, m.world.col.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, 850)), h = rayActors(m, this.p, o.x, o.y, o.z, dir.x, dir.y, dir.z, t);
     return this.aim.set(o.x + dir.x * h.t, o.y + dir.y * h.t, o.z + dir.z * h.t);
   }
 
   breath(dt) {
-    if (this.breathing) { this.heat = Math.max(0, this.heat - dt); if (this.heat <= 0) { this.hot = true; this.breathing = false; this.m.hud.toast('Fôlego esgotado'); } }
+    if (this.breathing) { this.heat = Math.max(0, this.heat - dt); if (this.heat <= 0) { this.hot = true; this.breathing = false; if (this.local) this.m.hud.toast('Fôlego esgotado'); } }
     else { this.heat = Math.min(FIRE_MAX, this.heat + dt * 1.4); if (this.hot && this.heat > FIRE_MAX * 0.35) this.hot = false; }
     if (!this.breathing || this.firing < 0.45) return;
     const m = this.m, aim = this.aim, low = m.app.Q.shadows === false || m.app.Q.shadows === 0;
     for (const k of ['C', 'L', 'R']) {
       const o = this.model.mouth(k, _a), d = _b.subVectors(aim, o), len = d.length() || 1; d.divideScalar(len);
-      const n = low ? 2 : 3, sp = 480;
-      for (let i = 0; i < n; i++) { const off = Math.random() * dt * sp; this.sparks.emit(o.x + d.x * off, o.y + d.y * off, o.z + d.z * off, d.x * sp + rnd(90), d.y * sp + rnd(90), d.z * sp + rnd(90), Math.min(1.7, len / sp + 0.08), low ? 34 : 24, low ? 125 : 95, FIRE, 0.1); }
+      const n = low ? 2 : 3, sp = 480, far = this.local ? 1 : 0.42;
+      for (let i = 0; i < n; i++) { const off = Math.random() * dt * sp; this.sparks.emit(o.x + d.x * off, o.y + d.y * off, o.z + d.z * off, d.x * sp + rnd(90), d.y * sp + rnd(90), d.z * sp + rnd(90), Math.min(1.7, len / sp + 0.08), (low ? 34 : 24) * far, (low ? 125 : 95) * far, FIRE, 0.1); }
     }
     // chamas onde o fogo bate
-    for (let i = 0; i < 2; i++) if (Math.random() < dt * 24) this.sparks.emit(aim.x + rnd(50), aim.y + 4, aim.z + rnd(50), 0, 10 + Math.random() * 18, 0, 0.8 + Math.random() * 0.6, 34, 12, FIRE, 0.5, 8);
+    for (let i = 0; i < 2; i++) if (Math.random() < dt * 24) this.sparks.emit(aim.x + rnd(this.local ? 50 : 18), aim.y + (this.local ? 4 : 1), aim.z + rnd(this.local ? 50 : 18), 0, 10 + Math.random() * 18, 0, 0.8 + Math.random() * 0.6, this.local ? 34 : 9, this.local ? 12 : 3, FIRE, 0.5, 8);
     this.fireTick -= dt; if (this.fireTick > 0) return; this.fireTick = 0.15; this.sound('fire', 1);
     const o = this.model.mouth('C', _a), d = _b.subVectors(aim, o), len = d.length() || 1; d.divideScalar(len);
     this.burstStart();
     this.enemies((a) => {
       const x = a.pos.x - o.x, y = a.pos.y + 0.9 - o.y, z = a.pos.z - o.z, along = x * d.x + y * d.y + z * d.z;
       const side = Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along));
-      if ((along > 0 && along < len + 12 && side < 6 + along * 0.06) || (Math.hypot(a.pos.x - aim.x, a.pos.z - aim.z) < 35 && Math.abs(a.pos.y - aim.y) < 20)) this.hurt(a, 18, 'Sopro do dragão');
+      if ((along > 0 && along < len + 12 && side < 6 + along * 0.06) || (Math.hypot(a.pos.x - aim.x, a.pos.z - aim.z) < 35 && Math.abs(a.pos.y - aim.y) < 20)) this.hurt(a, this.inWar ? 12 : 18, 'Sopro do dragão');
     });
     this.burstEnd();
     if (m.ice) m.ice.explode(aim.x, aim.y + 1, aim.z, 30, 90);
@@ -309,13 +365,13 @@ export class DragonMode {
       for (let i = 0; i < 24; i++) this.sparks.emit(h.x, h.y, h.z, rnd(200), rnd(140), rnd(200), 0.45, 18, 3, FIRE, 2);
       this.area(bx, bz, 68, 160, 'Mordida do dragão'); this.cloud(bx, bz, 10, 56, 25, 22); this.shake(0.7); if (m.ice) m.ice.explode(bx, this.pos.y + 2, bz, 55, 500);
     } else if (this.act === 'tail' && this.at >= 0.95) {
-      this.hitDone = true; this.ring(x, this.pos.y + 6, z, 380, 0.8);
-      for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.cloud(x + Math.cos(a) * 270, z + Math.sin(a) * 270, 2, 45, 34, 26); }
-      this.area(x, z, 360, 90, 'Cauda do dragão', 45); this.shake(1); this.sound('stomp', 1); if (m.ice) m.ice.explode(x, this.pos.y + 2, z, 280, 500);
+      const k = this.wr('tail'); this.hitDone = true; this.ring(x, this.pos.y + 6, z, 380 * k, 0.8);
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; this.cloud(x + Math.cos(a) * 270 * k, z + Math.sin(a) * 270 * k, 2, 45, 34, 26); }
+      this.area(x, z, 360 * k, 90, 'Cauda do dragão', 45); this.shake(1); this.sound('stomp', 1); if (m.ice) m.ice.explode(x, this.pos.y + 2, z, 280, 500);
     } else if (this.act === 'roar' && this.at >= 0.7) {
       this.hitDone = true; const h = this.model.headPos('C', _a);
-      this.ring(x, this.pos.y + 6, z, 480, 1.3); this.ring(h.x, h.y, h.z, 250, 0.9); this.shake(1.3);
-      this.area(x, z, 470, 30, 'Rugido do dragão', 55);
+      const k = this.wr('roar'); this.ring(x, this.pos.y + 6, z, 480 * k, 1.3); this.ring(h.x, h.y, h.z, 250, 0.9); this.shake(1.3);
+      this.area(x, z, 470 * k, 30, 'Rugido do dragão', 55);
     }
   }
 
@@ -331,8 +387,9 @@ export class DragonMode {
   }
 
   // ---------- efeitos comuns ----------
-  sound(name, vol) { Audio.play(name, vol); }
-  shake(k) { const pc = this.m.pc; if (pc) pc.shake = Math.max(pc.shake || 0, k); }
+  near() { if (this.local || this.state === 'rise' || this.state === 'merge' || this.state === 'grow') return 1; const p = this.m.player; return clamp(1.25 - Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) / 700, 0.12, 1); }
+  sound(name, vol) { Audio.play(name, vol * this.near()); }
+  shake(k) { const pc = this.m.pc; if (pc) pc.shake = Math.max(pc.shake || 0, this.local ? k : k * this.near() * 0.55); }
   ring(x, y, z, R, dur) { const r = this.rings.find((q) => !q.o.visible) || this.rings[0]; r.t = 0; r.R = R; r.dur = dur; r.o.position.set(x, y, z); r.o.scale.setScalar(1); r.o.visible = true; }
   swirl(x, y, z, rad, n, size) {
     const t = this.m.time;
@@ -347,7 +404,7 @@ export class DragonMode {
   update(dt) {
     const s = this.state;
     if (s === 'sleep') { if (this.warm) { this.warm = false; this.model.root.visible = false; return; } this.watch(); return; }
-    const m = this.m, p = m.player, r = this.model.root;
+    const m = this.m, p = this.p, r = this.model.root;
     for (const q of this.rings) if (q.o.visible) { q.t += dt / q.dur; if (q.t >= 1) q.o.visible = false; else { q.o.scale.setScalar(1 + q.t * q.R); q.o.material.opacity = 0.75 * (1 - q.t); } }
     this.sparks.mat.uniforms.uScale.value = m.fx.mat.uniforms.uScale.value;
     if (s === 'rise' || s === 'merge' || s === 'grow') { if (!p.alive) { this.abort(); return; } this.cine(dt); this.sparks.update(dt); if (this.state !== 'rise') this.drawShadow(); return; }
@@ -381,9 +438,11 @@ export class DragonMode {
   }
 
   hud() {
+    if (!this.local) return;
     const set = (k, v) => { const e = this.btn[k]; if (!e) return; const q = Math.round(v * 40) / 40; if (e._cd !== q) { e._cd = q; e.style.setProperty('--cd', q); } };
     set('dBite', this.cd.bite / CD.bite); set('dTail', this.cd.tail / CD.tail); set('dRoar', this.cd.roar / CD.roar); set('dFire', 1 - this.heat / FIRE_MAX); set('dFly', 1 - this.stamina);
     if (this.btn.dFire) this.btn.dFire.classList.toggle('hot', this.hot);
+    if (this.inWar) { set('dStorm', this.war.cd.storm / STORM.cd); set('dWave', this.war.cd.wave / WAVE.cd); return; } // a barra do chefe é da guerra
     if (this.bar) { const hp = Math.ceil(this.m.player.hp); if (this.barHp !== hp) { this.barHp = hp; this.bar.querySelector('i').style.width = clamp(hp, 0, 100) + '%'; this.bar.querySelector('em').textContent = hp + '%'; } }
   }
 
@@ -400,7 +459,7 @@ export class DragonMode {
   }
 
   markers() {
-    const m = this.m, cam = m.camera, list = []; if (this.state === 'on') this.enemies((a) => { const d = Math.hypot(a.pos.x - this.pos.x, a.pos.z - this.pos.z); if (d < 850) list.push([d, a]); });
+    const m = this.m, cam = m.camera, list = []; if (this.state === 'on' && this.local) this.enemies((a) => { const d = Math.hypot(a.pos.x - this.pos.x, a.pos.z - this.pos.z); if (d < 850) list.push([d, a]); });
     list.sort((a, b) => a[0] - b[0]); cam.updateMatrixWorld();
     const W = window.innerWidth, H = window.innerHeight;
     this.markList.forEach((e, i) => {
@@ -412,7 +471,18 @@ export class DragonMode {
 
   die() {
     this.state = 'dead'; this.t = 0; this.act = null; this.air = false; this.breathing = false; this.firing = 0; this.thud = false;
-    this.sound('roar', 1); this.hideBar();
+    this.sound('roar', 1); if (!this.inWar) this.hideBar();
+  }
+  // parado enquanto a partida está congelada
+  idle(dt) {
+    const r = this.model.root; r.position.copy(this.pos); r.rotation.y = this.yaw; this.pose(dt, {});
+    for (const q of this.rings) q.o.visible = false; this.sparks.update(dt); this.drawShadow();
+  }
+  // coloca o dragão do treino no mapa, comandado pelo cérebro
+  deploy(actor, x, y, z, yaw, brain) {
+    this.owner = actor; this.brain = brain; this.state = 'on'; this.warm = false; this.t = 0; this.act = null; this.air = false; this.vy = 0; this.vel.set(0, 0, 0);
+    this.pos.set(x, y, z); this.yaw = yaw; this.cd = { bite: 1, tail: 2, roar: 6 }; this.roarIdle = 12;
+    const r = this.model.root; r.visible = true; r.scale.setScalar(S); r.position.copy(this.pos); r.rotation.y = yaw; this.glow(0);
   }
   abort() { this.state = 'sleep'; this.model.root.visible = false; this.shadow.visible = false; this.clearHud(); }
   hideBar() { if (this.bar) this.bar.classList.remove('on'); if (this.m.hud.root) delete this.m.hud.root.dataset.boss; }
@@ -438,12 +508,12 @@ export class DragonMode {
       const grow = this.state === 'grow', dead = this.state === 'dead', run = clamp((this.speed - DRAGON.walk) / 30, 0, 1);
       // enquanto ele cresce, a câmera recua junto
       const f = grow ? clamp(Math.max(this.model.root.scale.x / S, ease(this.t / 1.8)), 0, 1) : 1;
-      const yaw = pc.camYaw, pitch = dead ? -0.34 : pc.camPitch, cp = Math.cos(pitch);
-      const dist = 14 + (480 + (this.air ? 45 : 0) + run * 28) * f * (SAVE.settings.camDist || 1);
-      const py = this.pos.y + 4 + (dead ? 80 : 170) * f;
+      const yaw = this.local ? pc.camYaw : this.endYaw, pitch = dead ? -0.34 : this.local ? pc.camPitch : -0.22, cp = Math.cos(pitch);
+      const war = this.inWar, dist = 14 + ((war ? 330 : 480) + (this.air ? 45 : 0) + run * 28) * f * (SAVE.settings.camDist || 1); // na guerra a câmera chega mais perto e olha a base de cima
+      const py = this.pos.y + 4 + (dead ? 80 : war ? 185 : 170) * f;
       this.camY = this.camY == null || grow || Math.abs(this.camY - py) > 90 ? py : this.camY + (py - this.camY) * Math.min(1, dt * 6);
       // câmera "por cima do ombro": o dragão fica à esquerda e a mira livre das cabeças
-      const side = dead ? 0 : 145 * f;
+      const side = dead ? 0 : (war ? 125 : 145) * f;
       this.pivot = (this.pivot || new THREE.Vector3()).set(this.pos.x + Math.cos(yaw) * side, this.camY, this.pos.z - Math.sin(yaw) * side);
       cam.position.set(this.pivot.x + Math.sin(yaw) * cp * dist, this.camY - Math.sin(pitch) * dist, this.pivot.z + Math.cos(yaw) * cp * dist);
       const gh = W.height(cam.position.x, cam.position.z) + 6; if (cam.position.y < gh) cam.position.y = gh;

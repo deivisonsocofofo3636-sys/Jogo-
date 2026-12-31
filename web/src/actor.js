@@ -87,6 +87,12 @@ export class Actor {
   // Retorna dano efetivamente aplicado. src = ator atacante ou null (zona/queda)
   hurt(match, dmg, src, head, weaponName, trueDmg = false) {
     if (!this.alive || this.morph) return 0; // durante a transformação o jogador não leva dano
+    const war = match.war;
+    if (war && war.active) {
+      if (war.busy || this.safeT > 0) return 0; // partida pausada (ou acabou de ejetar)
+      if (this.dragon) return war.bossHurt(this, dmg, src, weaponName); // vida própria do chefe
+      if (this.mount) return this.mount.hurt(match, this, dmg, src, weaponName); // a torreta ou o caça seguram o dano
+    }
     if (this.dragon) { dmg *= trueDmg ? 0.3 : 0.08; trueDmg = true; head = false; } // couro do dragão
     if (this.isDummy) { this.hp = 100; this.flash = 0.15; match.onDamage(this, src, dmg, head); if (match.logic && match.logic.dummyHit) match.logic.dummyHit(this, dmg, head, src); return dmg; }
     if (!trueDmg) {

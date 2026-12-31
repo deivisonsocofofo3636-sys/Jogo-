@@ -16,7 +16,8 @@ export async function startServer(opts = {}) {
   const world = loadWorld(env.MAP_FILE || [path.join(here, 'map.json'), path.join(here, '..', 'map.json')].find((f) => fs.existsSync(f)));
   const store = await openStore(env), accounts = new Accounts(store);
   const log = opts.quiet ? () => {} : (m) => console.log(new Date().toISOString(), m);
-  const lobby = new Lobby(world, accounts, log);
+  const chance = env.DRAGON_CHANCE != null && env.DRAGON_CHANCE !== '' ? +env.DRAGON_CHANCE : undefined; // teste: 1 = o dragão sempre desperta
+  const lobby = new Lobby(world, accounts, log, { dragonChance: chance });
   const clients = new Set();
 
   const server = http.createServer((req, res) => {
@@ -49,7 +50,7 @@ export async function startServer(opts = {}) {
     c.send({ t: 'hello', v: PROTO });
   });
 
-  const GAME = new Set(['ready', 'jump', 'fall', 'drop', 'mv', 'shot', 'reload', 'switch', 'use', 'cancel', 'pick', 'ice', 'nade', 'boom', 'emote', 'resync']);
+  const GAME = new Set(['ready', 'jump', 'fall', 'drop', 'mv', 'shot', 'reload', 'switch', 'use', 'cancel', 'pick', 'ice', 'nade', 'boom', 'emote', 'resync', 'mount', 'unmount', 'whit', 'mis', 'mishit', 'mfire', 'dact', 'daim', 'dstorm', 'dwave']);
 
   // a mesma conta só fica conectada em um aparelho por vez
   function signIn(c, user, token) {

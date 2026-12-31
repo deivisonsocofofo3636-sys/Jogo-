@@ -215,7 +215,15 @@ class FreeLogic extends Logic {
   quitText() { return 'Sair do modo livre?'; }
 }
 
+// Treino do evento Guerra do Dragão: começa direto na base, com o dragão comandado pelo jogo
+class DragonTrainLogic extends Logic {
+  crates() { return 0; }
+  weather() { return 'storm'; }
+  skyTime() { return 1; }
+  begin() { this.m.war.startTraining(); }
+}
+
 export function makeLogic(m) {
-  return new ({ br: BRLogic, squad: SquadLogic, zombie: ZombieLogic, train: TrainLogic, free: FreeLogic }[m.mode.id] || BRLogic)(m);
+  return new ({ br: BRLogic, squad: SquadLogic, zombie: ZombieLogic, train: TrainLogic, free: FreeLogic, war: DragonTrainLogic }[m.mode.id] || BRLogic)(m);
 }
 export { clamp, SAVE, BOT_NAMES };
