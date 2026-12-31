@@ -16,7 +16,7 @@ export function charMat() {
   _cmat = vcMat().clone();
   _cmat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
-      'float rimK = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);\n outgoingLight += vec3(0.50, 0.66, 0.95) * rimK * 0.34 * (diffuseColor.rgb * 0.5 + 0.5);\n #include <opaque_fragment>');
+      'float rimK = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);\n outgoingLight += vec3(0.50, 0.66, 0.95) * rimK * 0.3 * (diffuseColor.rgb * 0.5 + 0.5);\n outgoingLight += reflectedLight.indirectDiffuse * 0.22 + outgoingLight * pow(max(dot(normal, normalize(vec3(0.3, 0.55, 0.78))), 0.0), 12.0) * 0.14;\n #include <opaque_fragment>');
   };
   _cmat.customProgramCacheKey = () => 'uz-char-rim';
   return _cmat;

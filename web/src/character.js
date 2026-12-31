@@ -84,11 +84,11 @@ export class Character {
     add(hips, 'pelvis');
     const upper = (this.upper = new THREE.Group()); upper.rotation.order = 'YXZ'; hips.add(upper);
     add(upper, 'torso');
-    const head = (this.head = new THREE.Group()); head.position.y = 0.68; head.rotation.order = 'YXZ'; head.scale.setScalar(1.06); upper.add(head); add(head, 'head');
+    const head = (this.head = new THREE.Group()); head.position.y = 0.68; head.rotation.order = 'YXZ'; head.scale.setScalar(1.13); upper.add(head); add(head, 'head');
     this.vest = add(upper, 'vest'); this.vest.visible = false;
     this.helmet = add(head, 'helmet'); this.helmet.visible = false;
     const arm = (side) => {
-      const sh = new THREE.Group(); sh.position.set(side * 0.232, 0.5, 0); upper.add(sh); add(sh, 'uarm');
+      const sh = new THREE.Group(); sh.position.set(side * 0.226, 0.496, 0); upper.add(sh); add(sh, 'uarm');
       const el = new THREE.Group(); el.position.y = -L1; sh.add(el); add(el, 'farm');
       return { sh, el };
     };

@@ -193,7 +193,7 @@ export class Match {
       const c = this.camera.position, dx = a.pos.x - c.x, dz = a.pos.z - c.z, lim = (a.state === 'fall' || a.state === 'chute' || (this.war && this.war.active) ? 620 : 260) * Math.max(1, 68 / this.camera.fov), far = dx * dx + dz * dz > lim * lim;
       if (far !== a._far) { a._far = far; a.root.visible = !far; }
       if (far) return;
-      const d2 = dx * dx + dz * dz; a.char.setLod(a.char.lo ? d2 > 26 * 26 : d2 > 32 * 32); // modelo leve para bots longe
+      const d2 = dx * dx + dz * dz, det = this.app.Q.detail, nd = det >= 2 ? 26 : det === 1 ? 18 : 11; a.char.setLod(a.char.lo ? d2 > nd * nd : d2 > (nd + 5) * (nd + 5)); // modelo detalhado só para bots perto
     }
     const ch = a.char; let mode = 'ground', extra = {};
     if (a.state === 'plane') mode = 'sit';

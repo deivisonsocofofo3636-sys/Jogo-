@@ -37,7 +37,9 @@ const app = {
     Input.init($('ui')); Input.els.joyBase = $('joyBase'); Input.els.joyKnob = $('joyKnob'); Input.els.touch = $('touch');
     const canvas = $('gl');
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !Input.touch, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: TEST });
+      // bordas lisas (anti-serrilhado) no PC e em celulares que aguentam; fora dos aparelhos fracos e da qualidade "Baixo"
+      const smoothEdges = !Input.touch || (SAVE.settings.quality !== 'low' && (navigator.hardwareConcurrency || 4) >= 6 && (navigator.deviceMemory || 4) >= 4);
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: smoothEdges, powerPreference: 'high-performance', alpha: false, stencil: false, preserveDrawingBuffer: TEST });
     } catch (e) { return this.fatal('Seu navegador não conseguiu iniciar o WebGL. Atualize o Chrome ou ative a aceleração de hardware.'); }
     const r = this.renderer; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.04; r.shadowMap.enabled = true; r.setClearColor(0x0b0d10);
     r.debug.checkShaderErrors = TEST; // consultar erros trava a GPU a cada shader novo: só nos testes

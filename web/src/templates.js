@@ -94,7 +94,7 @@ export const TEMPLATE = `
   </div>
   <div class="rew-stack" id="rew-stack"></div>
   <button class="hero-plate" id="hero-plate" data-go="custom" aria-label="Trocar personagem"><span class="hp-l"><b id="hero-name">Rafa</b><small id="hero-role"></small></span><span class="hp-r">${ICON.shirt}<i>TROCAR</i></span></button>
-  <div class="menu-foot"><span>v0.14.0 · Guerra do Dragão</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
+  <div class="menu-foot"><span>v0.15.0 · Novo visual do boneco</span><div class="sizes" id="sizes"><small>JOGADORES</small><button data-n="10">10</button><button data-n="25">25</button><button data-n="50">50</button></div></div>
 </section>
 
 <section id="s-custom" class="screen">

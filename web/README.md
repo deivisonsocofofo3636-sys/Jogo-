@@ -185,3 +185,11 @@ O save continua o mesmo.
 - Evento especial: quando alguém vira o dragão, a partida pausa e todos os vivos vão para uma base aérea no meio do oceano (pistas, hangares, torre, porta-aviões), com tempestade, chuva e ondas gigantes.
 - O dragão tem barra de vida gigante, fogo, mordida, cauda, rugido, raios e onda. Os outros usam armas, torretas antiaéreas, caças com míssil e jipes.
 - Vale no offline (Battle Royale e Squad, com bots), no online (o servidor decide dano, vida do chefe e vencedor) e no modo de treino "Guerra do Dragão".
+
+## Versão 0.15.0 (Novo visual do boneco)
+
+- Modelo do personagem refeito em `src/body.js`: formas lisas (perfis com curva suave, pontas arredondadas), rosto novo, mãos com dedos, botas e cabelos modelados. O esqueleto é o mesmo, então heróis, skins, mochilas, armadura, coroa do ADM e emotes continuam valendo.
+- Iluminação do boneco um pouco mais suave (`charMat` em `src/gfx.js`).
+- Bordas lisas (anti-serrilhado) em celulares com 6 núcleos e 4 GB ou mais, fora da qualidade "Baixo".
+- O boneco detalhado passou de cerca de 8,5 mil para 15,8 mil triângulos. Para compensar, os bots só usam a versão detalhada de perto (11 m na qualidade baixa, 18 m na média, 26 m na alta).
+- Miniaturas do inventário: heróis e skins agora aparecem de frente, mochilas de costas.

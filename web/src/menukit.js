@@ -105,8 +105,9 @@ export class Thumbs {
     try {
       this.scene.add(obj); obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-      const h = view === 'chute' ? Math.max(size.x, size.y) : view === 'weapon' ? size.x * 1.12 : size.y, dist = (h * 0.62) / Math.tan((this.cam.fov * Math.PI) / 360) + size.z * 0.5;
-      this.cam.position.set(c.x + dist * 0.28, c.y + (view === 'chute' ? size.y * 0.1 : size.y * 0.04), c.z + dist); this.cam.lookAt(c.x, c.y, c.z);
+      if (view === 'bust') c.y = box.max.y - size.y * 0.25; // retrato: cabeça e peito
+      const h = view === 'chute' ? Math.max(size.x, size.y) : view === 'weapon' ? size.x * 1.12 : view === 'bust' ? size.y * 0.46 : size.y, dist = (h * 0.62) / Math.tan((this.cam.fov * Math.PI) / 360) + size.z * 0.5;
+      this.cam.position.set(c.x + dist * 0.28, c.y + (view === 'chute' ? size.y * 0.1 : view === 'bust' ? 0.04 : size.y * 0.04), c.z + dist); this.cam.lookAt(c.x, c.y, c.z);
       const r = this.r, prevRT = r.getRenderTarget(), prevClear = r.getClearColor(new THREE.Color()), prevA = r.getClearAlpha(), prevAuto = r.autoClear, prevSh = r.shadowMap.enabled;
       r.shadowMap.enabled = false; r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.autoClear = true; r.clear(); r.render(this.scene, this.cam);
       r.readRenderTargetPixels(this.rt, 0, 0, TW, TH, this.px);
@@ -125,10 +126,10 @@ export class Thumbs {
     if (this.cache.has(key)) return this.cache.get(key);
     let url = null;
     if (kind === 'char' || kind === 'outfit') {
-      const ch = new Character(kind === 'char' ? id : ctx.char ?? 0, kind === 'char' ? ctx.outfit ?? 0 : id); ch.setWeapon(null); ch.update(0.016, { mode: 'idle', speed: 0, relaxed: true }); ch.root.rotation.y = -0.45;
-      url = this.shoot(ch.root, 'body');
+      const ch = new Character(kind === 'char' ? id : ctx.char ?? 0, kind === 'char' ? ctx.outfit ?? 0 : id); ch.setWeapon(null); ch.update(0.016, { mode: 'idle', speed: 0, relaxed: true }); ch.root.rotation.y = Math.PI - 0.45; // de frente: mostra o rosto
+      url = this.shoot(ch.root, kind === 'char' ? 'bust' : 'body');
     } else if (kind === 'pack') {
-      const ch = new Character(ctx.char ?? 0, ctx.outfit ?? 0, { pack: id }); ch.setWeapon(null); ch.update(0.016, { mode: 'idle', speed: 0, relaxed: true }); ch.root.rotation.y = Math.PI + 0.5;
+      const ch = new Character(ctx.char ?? 0, ctx.outfit ?? 0, { pack: id }); ch.setWeapon(null); ch.update(0.016, { mode: 'idle', speed: 0, relaxed: true }); ch.root.rotation.y = 0.5; // de costas: mostra a mochila
       url = this.shoot(ch.root, 'body');
     } else if (kind === 'wskin') {
       const w = buildWeapon('aurora'); skinWeapon(w, id); w.mesh.rotation.y = -Math.PI / 2; const g = new THREE.Group(); g.add(w.mesh); url = this.shoot(g, 'weapon');
